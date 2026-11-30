@@ -12,7 +12,10 @@ services:
       POSTGRES_PASSWORD: postgres_dev_only
       POSTGRES_DB: context_commander
     ports:
-      - "127.0.0.1:5432:5432"
+      # 15432 on the host, not 5432: a Postgres installed on the same
+      # machine (a packaged ccd, see docs/install.md) owns the default port.
+      # Inside the compose network it is still postgres:5432.
+      - "127.0.0.1:${CC_DEV_PG_PORT:-15432}:5432"
     volumes:
       - cc_postgres_data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro

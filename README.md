@@ -93,10 +93,10 @@ Migrations and the first user/PAT are handled by the binary itself, no external 
 required:
 
 ```bash
-export CC_DATABASE_URL=postgres://cc_owner:cc_owner_dev_password@localhost:5432/context_commander?sslmode=disable
+export CC_DATABASE_URL=postgres://cc_owner:cc_owner_dev_password@localhost:15432/context_commander?sslmode=disable
 ./bin/ccd migrate
 
-export CC_DATABASE_URL=postgres://cc_app:cc_app_dev_password@localhost:5432/context_commander?sslmode=disable
+export CC_DATABASE_URL=postgres://cc_app:cc_app_dev_password@localhost:15432/context_commander?sslmode=disable
 ./bin/ccd bootstrap --email you@example.com --name "Your Name"
 ```
 
