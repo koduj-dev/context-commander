@@ -16,6 +16,13 @@ All notable changes to Context Commander are documented here. The format follows
   (`POST /v1/me/agents`). Migration 000052.
   [ADR 0044](docs/adr/0044-personal-agents.md).
 
+### Fixed
+
+- **The KPI rows on the dashboard and on a project's overview had no
+  panels**, so the four numbers sat on the page as bare text, unlike the
+  same row in the administration. Each now sits in its own panel, and the
+  dashboard's row keeps the usual gap to the panels below.
+
 ## [0.1.0-beta.5] — 2026-11-20
 
 The accounts-and-awareness release: passwords an administrator sets are

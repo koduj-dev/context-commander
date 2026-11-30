@@ -149,17 +149,25 @@ function OverviewKpis({ board }: { board: Board }) {
   const now = new Set(board.presence.filter((p) => !p.idle).map((p) => p.principal_id)).size;
   return (
     <Grid cols={4}>
-      <Kpi
-        value={total ? f.percent(c.done / total) : "—"}
-        label={t("overview.kpi.done", { done: f.number(c.done), total: f.number(total) })}
-      />
-      <Kpi value={f.number(c.in_progress)} label={t("overview.kpi.doing")} />
-      <Kpi
-        value={f.number(c.blocked)}
-        label={t("overview.kpi.blocked")}
-        tone={c.blocked > 0 ? "warn" : undefined}
-      />
-      <Kpi value={f.number(now)} label={t("overview.kpi.people")} />
+      <Panel>
+        <Kpi
+          value={total ? f.percent(c.done / total) : "—"}
+          label={t("overview.kpi.done", { done: f.number(c.done), total: f.number(total) })}
+        />
+      </Panel>
+      <Panel>
+        <Kpi value={f.number(c.in_progress)} label={t("overview.kpi.doing")} />
+      </Panel>
+      <Panel>
+        <Kpi
+          value={f.number(c.blocked)}
+          label={t("overview.kpi.blocked")}
+          tone={c.blocked > 0 ? "warn" : undefined}
+        />
+      </Panel>
+      <Panel>
+        <Kpi value={f.number(now)} label={t("overview.kpi.people")} />
+      </Panel>
     </Grid>
   );
 }
