@@ -106,13 +106,13 @@ export function Dashboard() {
         actions={<span className="dim">{t("auth.signedInAs", { name: principalName(me) })}</span>}
       />
 
-      <WeekKpis
-        usage={weekUsage.data}
-        proposals={(ideas.data?.items ?? []).reduce((n, c) => n + c.proposed, 0)}
-        queued={(ideas.data?.items ?? []).reduce((n, c) => n + c.open, 0)}
-      />
-
       <Stack>
+        <WeekKpis
+          usage={weekUsage.data}
+          proposals={(ideas.data?.items ?? []).reduce((n, c) => n + c.proposed, 0)}
+          queued={(ideas.data?.items ?? []).reduce((n, c) => n + c.open, 0)}
+        />
+
         <PendingDeletions onRestored={projects.reload} />
 
         <Portfolio
@@ -293,18 +293,26 @@ function WeekKpis({
   const dash = "—";
   return (
     <Grid cols={4}>
-      <Kpi value={total ? f.duration(total.seconds) : dash} label={t("dashboard.kpi.time")} />
-      <Kpi value={total ? f.number(total.tokens_out) : dash} label={t("dashboard.kpi.output")} />
-      {usage?.currency && total?.cost !== undefined ? (
-        <Kpi value={f.money(total.cost, usage.currency)} label={t("dashboard.kpi.cost")} />
-      ) : (
-        <Kpi value={total ? f.number(total.turns) : dash} label={t("dashboard.kpi.turns")} />
-      )}
-      <Kpi
-        value={f.number(proposals)}
-        label={t("dashboard.kpi.proposals", { queued: f.number(queued) })}
-        tone={proposals > 0 ? "warn" : undefined}
-      />
+      <Panel>
+        <Kpi value={total ? f.duration(total.seconds) : dash} label={t("dashboard.kpi.time")} />
+      </Panel>
+      <Panel>
+        <Kpi value={total ? f.number(total.tokens_out) : dash} label={t("dashboard.kpi.output")} />
+      </Panel>
+      <Panel>
+        {usage?.currency && total?.cost !== undefined ? (
+          <Kpi value={f.money(total.cost, usage.currency)} label={t("dashboard.kpi.cost")} />
+        ) : (
+          <Kpi value={total ? f.number(total.turns) : dash} label={t("dashboard.kpi.turns")} />
+        )}
+      </Panel>
+      <Panel>
+        <Kpi
+          value={f.number(proposals)}
+          label={t("dashboard.kpi.proposals", { queued: f.number(queued) })}
+          tone={proposals > 0 ? "warn" : undefined}
+        />
+      </Panel>
     </Grid>
   );
 }
