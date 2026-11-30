@@ -21,8 +21,12 @@ either client fails the test suite rather than a user's first session.
 
 ## Claude Code
 
+The token can be a personal agent's (**My agents** in the interface, which
+also prints the whole `claude mcp add` line; docs/adr/0044) or any token
+you issued.
+
 ```bash
-export CC_TOKEN="cc_..."          # printed by `ccd bootstrap`
+export CC_TOKEN="cc_..."          # a personal agent's, or printed by `ccd bootstrap`
 cp deploy/mcp-clients/claude-code.mcp.json .mcp.json
 claude                              # then: /mcp   to verify the connection
 ```

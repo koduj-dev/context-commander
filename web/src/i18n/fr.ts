@@ -456,6 +456,25 @@ export const fr: Partial<Record<MessageKey, string>> = {
   "admin.securityEmptyBody":
     "Aucun refus, aucun justificatif inconnu, rien à regarder. C’est le bon cas.",
 
+  "agents.title": "Mes agents",
+  "agents.lead":
+    "Un agent qui travaille en votre nom : dans chaque projet auquel vous avez accès, et nulle part ailleurs. Ce qu’il fait apparaît comme « vous · agent », et le révoquer ne touche jamais à votre propre accès.",
+  "agents.empty": "Aucun agent pour l’instant",
+  "agents.emptyBody":
+    "Créez-en un, puis collez la commande fournie dans le dépôt où l’agent travaille.",
+  "agents.column.name": "Agent",
+  "agents.create": "Nouvel agent",
+  "agents.name": "Nom de l’agent",
+  "agents.namePlaceholder": "Nom de l’agent, par ex. claude-laptop",
+  "agents.created": "{name} est prêt",
+  "agents.createdBody":
+    "Le token figure dans les commandes ci-dessous et n’est affiché que maintenant. Collez celle de votre client dans le dépôt où l’agent travaille.",
+  "agents.claudeCode": "Claude Code",
+  "agents.codex": "Codex CLI — ~/.codex/config.toml, avec le token dans CC_TOKEN",
+  "agents.confirmRevoke":
+    "Révoquer l’agent {name} ? Il cesse de fonctionner à sa prochaine requête ; votre propre accès n’est pas touché.",
+  "agents.actingFor": "{person} · {via}",
+
   "tokens.title": "Tokens d’accès",
   "tokens.lead":
     "Les justificatifs que vous utilisez depuis une CLI, un éditeur ou un client MCP. Chacun n’est qu’à vous — il n’y a aucun moyen d’émettre ici un token pour quelqu’un d’autre.",

@@ -197,6 +197,7 @@ type activeItemResponse struct {
 type presenceResponse struct {
 	ClientID    uuid.UUID  `json:"client_id"`
 	ClientType  string     `json:"client_type"`
+	AgentName   string     `json:"agent_name,omitempty"`
 	PrincipalID uuid.UUID  `json:"principal_id"`
 	You         bool       `json:"you"`
 	Project     string     `json:"project"`
@@ -212,7 +213,7 @@ type presenceResponse struct {
 
 func presenceFrom(p plans.Presence, clientID *uuid.UUID, now time.Time) presenceResponse {
 	return presenceResponse{
-		ClientID: p.ClientID, ClientType: p.ClientType, PrincipalID: p.PrincipalID,
+		ClientID: p.ClientID, ClientType: p.ClientType, AgentName: p.AgentName, PrincipalID: p.PrincipalID,
 		You: clientID != nil && *clientID == p.ClientID, Project: p.ProjectPath,
 		PlanID: p.PlanID, PlanTitle: p.PlanTitle, ItemID: p.ItemID, ItemText: p.ItemText, Activity: p.Activity,
 		Since: p.Since.Format(time.RFC3339), LastSeen: p.LastBeat.Format(time.RFC3339), Idle: p.Idle(now),

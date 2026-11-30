@@ -139,6 +139,12 @@ func writeDomainError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusConflict, "conflict", err.Error())
 	case errors.Is(err, identity.ErrDeleteForbidden):
 		writeError(w, http.StatusForbidden, "forbidden", identity.ErrDeleteForbidden.Error())
+	case errors.Is(err, identity.ErrAgentName):
+		writeError(w, http.StatusBadRequest, "invalid_request", identity.ErrAgentName.Error())
+	case errors.Is(err, identity.ErrAgentExists):
+		writeError(w, http.StatusConflict, "conflict", identity.ErrAgentExists.Error())
+	case errors.Is(err, identity.ErrAgentNeedsPerson):
+		writeError(w, http.StatusForbidden, "needs_person", identity.ErrAgentNeedsPerson.Error())
 	case errors.Is(err, identity.ErrDeleteNeedsPerson):
 		writeError(w, http.StatusForbidden, "needs_person", "only a person signed in to the interface can delete an account")
 	case errors.Is(err, identity.ErrDeleteConfirmation):

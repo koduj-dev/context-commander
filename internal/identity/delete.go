@@ -78,21 +78,11 @@ func DeleteUser(ctx context.Context, pool *db.Pool, principalID uuid.UUID, clien
 
 // requireBrowserSession: a user principal on a browser session credential.
 func requireBrowserSession(ctx context.Context, tx pgx.Tx, principalID uuid.UUID, clientID *uuid.UUID) error {
-	if clientID == nil {
-		return ErrDeleteNeedsPerson
-	}
-	var kind, clientType string
-	err := tx.QueryRow(ctx,
-		`SELECT p.kind, c.client_type FROM client_credentials c JOIN principals p ON p.id = c.principal_id
-		 WHERE c.id = $1 AND c.principal_id = $2`, *clientID, principalID,
-	).Scan(&kind, &clientType)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrDeleteNeedsPerson
-	}
+	ok, err := isBrowserSession(ctx, tx, principalID, clientID)
 	if err != nil {
 		return err
 	}
-	if kind != string(PrincipalKindUser) || clientType != SessionClientType {
+	if !ok {
 		return ErrDeleteNeedsPerson
 	}
 	return nil

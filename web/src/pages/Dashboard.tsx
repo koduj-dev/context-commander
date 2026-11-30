@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "../i18n";
+import { actorName } from "../lib/actor";
 import { useCrumbs } from "../app/crumbs";
 import { useAuth } from "../app/auth";
 import { useFormat } from "../app/prefs";
@@ -435,7 +436,8 @@ function Portfolio({
   for (const p of presence?.items ?? []) {
     if (p.idle) continue;
     const names = people.get(p.project) ?? [];
-    const name = presence?.people[p.principal_id]?.name ?? p.client_type;
+    const person = presence?.people[p.principal_id]?.name;
+    const name = person ? actorName(t, person, p.agent_name) : p.client_type;
     if (!names.includes(name)) names.push(name);
     people.set(p.project, names);
   }

@@ -32,6 +32,7 @@ type memoryResult struct {
 	AssignedToYou bool   `json:"assigned_to_you,omitempty"`
 	AssigneeName  string `json:"assignee_name,omitempty"`
 	AuthorName    string `json:"author_name,omitempty"`
+	AuthorAgent   string `json:"author_agent,omitempty"`
 	PlanID        string `json:"plan_id,omitempty"`
 	PlanItemID    string `json:"plan_item_id,omitempty"`
 	SupersededBy  string `json:"superseded_by,omitempty"`
@@ -43,8 +44,8 @@ func toMemory(m memories.Memory, principalID uuid.UUID, people map[uuid.UUID]mem
 	r := memoryResult{
 		ID: m.ID.String(), Kind: m.Kind, Status: m.Status, Version: m.Version, Title: m.Title, Body: m.Body,
 		Branch: m.Branch, TicketKey: m.TicketKey, TicketURL: m.TicketURL, Tags: m.Tags,
-		AuthorName: people[m.CreatedBy].Name,
-		CreatedAt:  m.CreatedAt.Format(time.RFC3339), UpdatedAt: m.UpdatedAt.Format(time.RFC3339),
+		AuthorName: people[m.CreatedBy].Name, AuthorAgent: m.CreatedByAgent,
+		CreatedAt: m.CreatedAt.Format(time.RFC3339), UpdatedAt: m.UpdatedAt.Format(time.RFC3339),
 	}
 	if m.Assignee != nil {
 		r.Assignee, r.AssignedToYou, r.AssigneeName = m.Assignee.String(), *m.Assignee == principalID, people[*m.Assignee].Name

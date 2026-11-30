@@ -261,8 +261,11 @@ type Transition struct {
 
 // Presence is where one client is.
 type Presence struct {
-	ClientID    uuid.UUID
-	ClientType  string
+	ClientID   uuid.UUID
+	ClientType string
+	// AgentName is the personal agent's name when the client is one
+	// (docs/adr/0044): the principal is the person, the agent is who acts.
+	AgentName   string
 	PrincipalID uuid.UUID
 	ProjectID   uuid.UUID
 	// ProjectPath is "namespace/slug", filled where presence spans projects.

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useT } from "../i18n";
+import { actorName } from "../lib/actor";
 import { useFormat } from "../app/prefs";
 import {
   api,
@@ -638,7 +639,7 @@ function MemoryDetail({
         {m.tags.length > 0 && <Def term={t("memories.field.tags")}>{m.tags.join(", ")}</Def>}
         <Def term={t("memories.field.assignee")}>{personName(people, m.assignee, "—")}</Def>
         <Def term={t("memories.field.author")}>
-          {personName(people, m.created_by, t("plans.nobody"))}
+          {actorName(t, personName(people, m.created_by, t("plans.nobody")), m.created_by_agent)}
         </Def>
         <Def term={t("memories.field.created")}>{f.stamp(m.created_at)}</Def>
         {m.updated_at !== m.created_at && (

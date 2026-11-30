@@ -384,6 +384,25 @@ export const de: Partial<Record<MessageKey, string>> = {
   "admin.securityEmptyBody":
     "Keine Ablehnungen, keine unbekannten Zugangsmerkmale, nichts anzusehen. Das ist der gute Fall.",
 
+  "agents.title": "Meine Agenten",
+  "agents.lead":
+    "Ein Agent, der als Sie arbeitet: in jedem Projekt, auf das Sie Zugriff haben, und nirgends sonst. Was er tut, erscheint als „Sie · Agent“, und ihn zu widerrufen berührt Ihren eigenen Zugriff nie.",
+  "agents.empty": "Noch keine Agenten",
+  "agents.emptyBody":
+    "Legen Sie einen an und fügen Sie den angezeigten Befehl in dem Repository ein, in dem der Agent arbeitet.",
+  "agents.column.name": "Agent",
+  "agents.create": "Neuer Agent",
+  "agents.name": "Name des Agenten",
+  "agents.namePlaceholder": "Name des Agenten, z. B. claude-laptop",
+  "agents.created": "{name} ist bereit",
+  "agents.createdBody":
+    "Das Token steckt in den Befehlen unten und wird nur jetzt angezeigt. Fügen Sie den für Ihren Client in dem Repository ein, in dem der Agent arbeitet.",
+  "agents.claudeCode": "Claude Code",
+  "agents.codex": "Codex CLI — ~/.codex/config.toml, mit dem Token in CC_TOKEN",
+  "agents.confirmRevoke":
+    "Agent {name} widerrufen? Er funktioniert ab der nächsten Anfrage nicht mehr; Ihr eigener Zugriff bleibt unberührt.",
+  "agents.actingFor": "{person} · {via}",
+
   "tokens.title": "Zugriffstoken",
   "tokens.lead":
     "Die Zugangsmerkmale, die Sie aus einer Kommandozeile, einem Editor oder einem MCP-Client verwenden. Jedes gehört Ihnen allein — ein Token für jemand anderen lässt sich hier nicht ausstellen.",

@@ -448,6 +448,24 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   "admin.securityEmpty": "没有任何记录",
   "admin.securityEmptyBody": "没有拒绝、没有未知凭据、没什么可看。这是好情况。",
 
+  "agents.title": "我的 agent",
+  "agents.lead":
+    "以你的身份工作的 agent：在你能访问的每个项目中，且仅限于此。它所做的一切显示为“你 · agent”，撤销它绝不影响你自己的访问权限。",
+  "agents.empty": "还没有 agent",
+  "agents.emptyBody": "创建一个 agent，然后把它给出的命令粘贴到该 agent 工作的仓库中。",
+  "agents.column.name": "agent",
+  "agents.create": "新建 agent",
+  "agents.name": "agent 名称",
+  "agents.namePlaceholder": "agent 名称，例如 claude-laptop",
+  "agents.created": "{name} 已就绪",
+  "agents.createdBody":
+    "token 就在下面的命令中，且只显示这一次。把适用于你的客户端的命令粘贴到该 agent 工作的仓库中。",
+  "agents.claudeCode": "Claude Code",
+  "agents.codex": "Codex CLI — ~/.codex/config.toml，token 放在 CC_TOKEN 中",
+  "agents.confirmRevoke":
+    "撤销 agent {name}？它将在下一次请求时停止工作；你自己的访问权限不受影响。",
+  "agents.actingFor": "{person} · {via}",
+
   "tokens.title": "访问 token",
   "tokens.lead":
     "你从命令行、编辑器或 MCP 客户端使用的凭据。每一个都只属于你 — 这里无法为别人签发 token。",

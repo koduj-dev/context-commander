@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useT } from "../i18n";
+import { actorName } from "../lib/actor";
 import { useFormat } from "../app/prefs";
 import {
   api,
@@ -228,7 +229,7 @@ export function PresenceTable({
               <Cell
                 primary={
                   <>
-                    {person?.name || t("plans.nobody")}
+                    {actorName(t, person?.name || t("plans.nobody"), p.agent_name)}
                     {p.you && (
                       <>
                         {" "}
@@ -240,7 +241,9 @@ export function PresenceTable({
                 secondary={
                   <>
                     <Mono dim>{p.client_type}</Mono>{" "}
-                    {person?.kind === "service" && <Badge>{t("plans.agent")}</Badge>}
+                    {(person?.kind === "service" || p.agent_name) && (
+                      <Badge>{t("plans.agent")}</Badge>
+                    )}
                   </>
                 }
               />

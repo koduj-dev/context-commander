@@ -451,7 +451,12 @@ the screen rather than showing a control that would fail.
     one request and joins the project names against `/me/projects`, which it
     already loads. A DOM test counts the requests, because the screen looks
     identical either way and nothing else would notice a loop creeping back.
-- [ ] **Agent ownership that means something.** `service_principals` now
+- [ ] **Agent ownership that means something.** *2026-11-30: the common
+  case, "an agent of mine that can go everywhere I can", is answered by
+  personal agents ([ADR 0044](docs/adr/0044-personal-agents.md)): named
+  tokens of the person, no inheritance. Still open: scoping a personal agent
+  narrower than its person, and the questions below for service
+  principals.* `service_principals` now
   records `created_by` and the directory shows it (migration 000026), but
   that is provenance: an immutable note of who registered the agent, granting
   it nothing. Raised by the maintainer 2026-10-06 as "agents could have an

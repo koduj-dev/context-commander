@@ -6,6 +6,16 @@ All notable changes to Context Commander are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Personal agents.** *My agents* creates a named token that works as you,
+  in every project you can reach and nowhere else, and hands over the ready
+  `claude mcp add` command and Codex configuration. What it does shows as
+  "you · agent" in presence, on memories and in the change feed, and
+  revoking it never touches your own access. Created only in the interface
+  (`POST /v1/me/agents`). Migration 000052.
+  [ADR 0044](docs/adr/0044-personal-agents.md).
+
 ## [0.1.0-beta.5] — 2026-11-20
 
 The accounts-and-awareness release: passwords an administrator sets are

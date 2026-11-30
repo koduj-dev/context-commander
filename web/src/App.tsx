@@ -24,6 +24,7 @@ import { Registry } from "./pages/Registry";
 import { SkillDetail } from "./pages/SkillDetail";
 import { Organizations } from "./pages/Organizations";
 import { Tokens } from "./pages/Tokens";
+import { Agents } from "./pages/Agents";
 import { AdminUsage } from "./pages/AdminUsage";
 import { AdminStorage } from "./pages/AdminStorage";
 import { AdminSignIn } from "./pages/AdminSignIn";
@@ -136,6 +137,7 @@ export function App() {
           <Route path="signin" element={<AdminSignIn />} />
           <Route path="security" element={<AdminSecurityLog />} />
         </Route>
+        <Route path="agents" element={<Agents />} />
         <Route path="tokens" element={<Tokens />} />
         <Route path="preferences" element={<Preferences />} />
         {/* Said out loud rather than redirected: a silent bounce to the

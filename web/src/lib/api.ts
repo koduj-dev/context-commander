@@ -557,6 +557,18 @@ export type Credential = {
 };
 
 /** The raw token is in this response and nowhere else, ever again. */
+/** A named token that acts as you (docs/adr/0044). */
+export type PersonalAgent = {
+  id: string;
+  name: string;
+  created_at: string;
+  last_used_at?: string;
+  expires_at?: string;
+};
+
+/** The answer to creating one: the only time its token is ever sent. */
+export type CreatedPersonalAgent = PersonalAgent & { token: string };
+
 export type IssuedToken = {
   token: string;
   credential_id: string;
@@ -748,6 +760,8 @@ export type PlanSummary = {
 export type Presence = {
   client_id: string;
   client_type: string;
+  /** The personal agent acting for principal_id, when the client is one. */
+  agent_name?: string;
   principal_id: string;
   you: boolean;
   project: string;
@@ -851,6 +865,8 @@ export type Memory = {
   plan_item_id?: string;
   superseded_by?: string;
   created_by: string;
+  /** The personal agent that wrote it for created_by, when one did. */
+  created_by_agent?: string;
   created_at: string;
   updated_at: string;
 };
@@ -1194,6 +1210,14 @@ export const api = {
       body: { client_type: clientType, expires_in_seconds: expiresInSeconds ?? null },
     }),
   revokeToken: (id: string) => request<void>(`/me/tokens/${id}`, { method: "DELETE" }),
+
+  personalAgents: () => request<{ items: PersonalAgent[] }>("/me/agents"),
+  createPersonalAgent: (name: string, expiresInSeconds?: number) =>
+    request<CreatedPersonalAgent>("/me/agents", {
+      method: "POST",
+      body: { name, expires_in_seconds: expiresInSeconds ?? null },
+    }),
+  revokePersonalAgent: (id: string) => request<void>(`/me/agents/${id}`, { method: "DELETE" }),
 
   createProject: (path: string, name: string) =>
     request<Project>("/projects", { method: "POST", body: { project: path, name } }),

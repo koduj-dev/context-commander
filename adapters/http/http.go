@@ -198,6 +198,10 @@ func NewHandler(deps Deps) http.Handler {
 			r.Get("/me/organizations", deps.listMyOrganizations)
 			r.Post("/me/tokens", deps.issueToken)
 			r.Get("/me/tokens", deps.listTokens)
+			// Personal agents: named tokens that act as the caller (docs/adr/0044).
+			r.Get("/me/agents", deps.listPersonalAgents)
+			r.Post("/me/agents", deps.createPersonalAgent)
+			r.Delete("/me/agents/{id}", deps.revokePersonalAgent)
 			r.Put("/me/password", deps.changeOwnPassword)
 			r.Get("/me/sessions", deps.listOwnSessions)
 			r.Get("/me/storage", deps.getMyStorage)

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "../i18n";
+import { actorName } from "../lib/actor";
 import { useAuth } from "../app/auth";
 import { useFormat } from "../app/prefs";
 import {
@@ -546,7 +547,8 @@ function RecentMemories() {
                 <span>{m.title}</span>
                 <div className="sub-line">
                   {[
-                    list.data?.people[m.created_by]?.name,
+                    list.data?.people[m.created_by]?.name &&
+                      actorName(t, list.data.people[m.created_by].name, m.created_by_agent),
                     m.branch,
                     m.ticket_key,
                     f.relative(m.created_at),
