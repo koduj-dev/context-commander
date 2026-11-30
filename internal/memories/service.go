@@ -265,12 +265,13 @@ type row struct {
 
 const columns = `id, project_id, kind, status, version, COALESCE(branch, ''), COALESCE(ticket_key, ''), COALESCE(ticket_url, ''), tags,
 	assignee_principal, plan_id, plan_item_id, superseded_by, ciphertext, nonce, wrapped_dek, project_key_version,
-	created_by_principal, created_by_client, created_at, updated_at`
+	created_by_principal, created_by_client, created_at, updated_at,
+	COALESCE((SELECT c.agent_name FROM client_credentials c WHERE c.id = memories.created_by_client), '')`
 
 func scan(r pgx.Row, m *row) error {
 	return r.Scan(&m.ID, &m.ProjectID, &m.Kind, &m.Status, &m.Version, &m.Branch, &m.TicketKey, &m.TicketURL, &m.Tags,
 		&m.Assignee, &m.PlanID, &m.PlanItemID, &m.SupersededBy, &m.e.ciphertext, &m.e.nonce, &m.e.wrappedDEK, &m.e.keyVersion,
-		&m.CreatedBy, &m.CreatedByClient, &m.CreatedAt, &m.UpdatedAt)
+		&m.CreatedBy, &m.CreatedByClient, &m.CreatedAt, &m.UpdatedAt, &m.CreatedByAgent)
 }
 
 // load reads one memory, decrypted. forUpdate locks the row, which is what

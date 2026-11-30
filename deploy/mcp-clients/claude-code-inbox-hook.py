@@ -94,6 +94,8 @@ def change_key(c: dict) -> str:
 
 def describe(c: dict) -> str:
     who = c.get("by_name") or "someone"
+    if c.get("by_agent"):
+        who = f"{who} · {c['by_agent']}"
     kind, detail, title = c.get("kind"), c.get("detail", ""), c.get("title", "")
     if kind == "memory":
         return f"- {who} recorded a {detail}: \"{title}\" (memory.get {c.get('id')})"

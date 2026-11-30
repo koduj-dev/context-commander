@@ -17,23 +17,24 @@ import (
 // as ids plus a `people` map, because a screen renders a name in many places.
 
 type memoryResponse struct {
-	ID           uuid.UUID  `json:"id"`
-	Kind         string     `json:"kind"`
-	Status       string     `json:"status"`
-	Version      int        `json:"version"`
-	Title        string     `json:"title"`
-	Body         string     `json:"body"`
-	Branch       string     `json:"branch,omitempty"`
-	TicketKey    string     `json:"ticket_key,omitempty"`
-	TicketURL    string     `json:"ticket_url,omitempty"`
-	Tags         []string   `json:"tags"`
-	Assignee     *uuid.UUID `json:"assignee,omitempty"`
-	PlanID       *uuid.UUID `json:"plan_id,omitempty"`
-	PlanItemID   *uuid.UUID `json:"plan_item_id,omitempty"`
-	SupersededBy *uuid.UUID `json:"superseded_by,omitempty"`
-	CreatedBy    uuid.UUID  `json:"created_by"`
-	CreatedAt    string     `json:"created_at"`
-	UpdatedAt    string     `json:"updated_at"`
+	ID             uuid.UUID  `json:"id"`
+	Kind           string     `json:"kind"`
+	Status         string     `json:"status"`
+	Version        int        `json:"version"`
+	Title          string     `json:"title"`
+	Body           string     `json:"body"`
+	Branch         string     `json:"branch,omitempty"`
+	TicketKey      string     `json:"ticket_key,omitempty"`
+	TicketURL      string     `json:"ticket_url,omitempty"`
+	Tags           []string   `json:"tags"`
+	Assignee       *uuid.UUID `json:"assignee,omitempty"`
+	PlanID         *uuid.UUID `json:"plan_id,omitempty"`
+	PlanItemID     *uuid.UUID `json:"plan_item_id,omitempty"`
+	SupersededBy   *uuid.UUID `json:"superseded_by,omitempty"`
+	CreatedBy      uuid.UUID  `json:"created_by"`
+	CreatedByAgent string     `json:"created_by_agent,omitempty"`
+	CreatedAt      string     `json:"created_at"`
+	UpdatedAt      string     `json:"updated_at"`
 }
 
 func memoryFrom(m memories.Memory) memoryResponse {
@@ -41,7 +42,7 @@ func memoryFrom(m memories.Memory) memoryResponse {
 		ID: m.ID, Kind: m.Kind, Status: m.Status, Version: m.Version, Title: m.Title, Body: m.Body,
 		Branch: m.Branch, TicketKey: m.TicketKey, TicketURL: m.TicketURL, Tags: m.Tags,
 		Assignee: m.Assignee, PlanID: m.PlanID, PlanItemID: m.PlanItemID, SupersededBy: m.SupersededBy,
-		CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt.Format(time.RFC3339), UpdatedAt: m.UpdatedAt.Format(time.RFC3339),
+		CreatedBy: m.CreatedBy, CreatedByAgent: m.CreatedByAgent, CreatedAt: m.CreatedAt.Format(time.RFC3339), UpdatedAt: m.UpdatedAt.Format(time.RFC3339),
 	}
 	if r.Tags == nil {
 		r.Tags = []string{}

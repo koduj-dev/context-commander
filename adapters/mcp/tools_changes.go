@@ -10,15 +10,16 @@ import (
 )
 
 type changeResult struct {
-	Kind   string `json:"kind"`
-	ID     string `json:"id"`
-	Title  string `json:"title,omitempty"`
-	Detail string `json:"detail"`
-	Where  string `json:"where,omitempty"`
-	PlanID string `json:"plan_id,omitempty"`
-	By     string `json:"by"`
-	ByName string `json:"by_name"`
-	At     string `json:"at"`
+	Kind    string `json:"kind"`
+	ID      string `json:"id"`
+	Title   string `json:"title,omitempty"`
+	Detail  string `json:"detail"`
+	Where   string `json:"where,omitempty"`
+	PlanID  string `json:"plan_id,omitempty"`
+	By      string `json:"by"`
+	ByName  string `json:"by_name"`
+	ByAgent string `json:"by_agent,omitempty"`
+	At      string `json:"at"`
 }
 
 type changesResult struct {
@@ -59,7 +60,7 @@ func registerChangeTools(server *sdkmcp.Server, deps Deps, principalID, _ uuid.U
 		out := changesResult{Now: now.Format(time.RFC3339Nano), Items: make([]changeResult, len(list))}
 		for i, c := range list {
 			out.Items[i] = changeResult{Kind: c.Kind, ID: c.ID.String(), Title: c.Title, Detail: c.Detail, Where: c.Where,
-				By: c.By.String(), ByName: c.ByName, At: c.At.Format(time.RFC3339Nano)}
+				By: c.By.String(), ByName: c.ByName, ByAgent: c.ByAgent, At: c.At.Format(time.RFC3339Nano)}
 			if c.PlanID != uuid.Nil {
 				out.Items[i].PlanID = c.PlanID.String()
 			}

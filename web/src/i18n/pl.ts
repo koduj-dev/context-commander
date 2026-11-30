@@ -460,6 +460,25 @@ export const pl: Partial<Record<MessageKey, string>> = {
   "admin.securityEmptyBody":
     "Żadnych odmów, żadnych nieznanych poświadczeń, nie ma na co patrzeć. To dobry przypadek.",
 
+  "agents.title": "Moi agenci",
+  "agents.lead":
+    "Agent, który działa jako Ty: w każdym projekcie, do którego masz dostęp, i nigdzie indziej. To, co robi, widać jako „Ty · agent”, a jego unieważnienie nigdy nie dotyka Twojego dostępu.",
+  "agents.empty": "Brak agentów",
+  "agents.emptyBody":
+    "Utwórz agenta, a potem wklej podane polecenie w repozytorium, w którym agent pracuje.",
+  "agents.column.name": "Agent",
+  "agents.create": "Nowy agent",
+  "agents.name": "Nazwa agenta",
+  "agents.namePlaceholder": "Nazwa agenta, np. claude-laptop",
+  "agents.created": "{name} jest gotowy",
+  "agents.createdBody":
+    "Token jest w poleceniach poniżej i jest pokazywany tylko teraz. Wklej polecenie dla swojego klienta w repozytorium, w którym agent pracuje.",
+  "agents.claudeCode": "Claude Code",
+  "agents.codex": "Codex CLI — ~/.codex/config.toml, z tokenem w CC_TOKEN",
+  "agents.confirmRevoke":
+    "Unieważnić agenta {name}? Przestanie działać przy następnym żądaniu; Twój dostęp się nie zmieni.",
+  "agents.actingFor": "{person} · {via}",
+
   "tokens.title": "Tokeny dostępu",
   "tokens.lead":
     "Poświadczenia, których używasz z CLI, edytora albo klienta MCP. Każde jest tylko Twoje — nie ma tu żadnego sposobu, by wydać token komuś innemu.",

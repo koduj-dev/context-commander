@@ -168,22 +168,24 @@ type presenceResult struct {
 	Who        string `json:"who"`
 	WhoKind    string `json:"who_kind"`
 	ClientType string `json:"client_type"`
-	You        bool   `json:"you,omitempty"`
-	Project    string `json:"project,omitempty"`
-	PlanID     string `json:"plan_id,omitempty"`
-	PlanTitle  string `json:"plan_title,omitempty"`
-	ItemID     string `json:"item_id,omitempty"`
-	ItemText   string `json:"item_text,omitempty"`
-	Activity   string `json:"activity,omitempty"`
-	Since      string `json:"since"`
-	LastSeen   string `json:"last_seen"`
-	Idle       bool   `json:"idle"`
+	// Agent is the personal agent acting for who, when it is one.
+	Agent     string `json:"agent,omitempty"`
+	You       bool   `json:"you,omitempty"`
+	Project   string `json:"project,omitempty"`
+	PlanID    string `json:"plan_id,omitempty"`
+	PlanTitle string `json:"plan_title,omitempty"`
+	ItemID    string `json:"item_id,omitempty"`
+	ItemText  string `json:"item_text,omitempty"`
+	Activity  string `json:"activity,omitempty"`
+	Since     string `json:"since"`
+	LastSeen  string `json:"last_seen"`
+	Idle      bool   `json:"idle"`
 }
 
 func toPresence(p plans.Presence, people map[uuid.UUID]plans.Person, clientID uuid.UUID, now time.Time) presenceResult {
 	person := people[p.PrincipalID]
 	r := presenceResult{
-		Who: person.Name, WhoKind: person.Kind, ClientType: p.ClientType, You: p.ClientID == clientID,
+		Who: person.Name, WhoKind: person.Kind, ClientType: p.ClientType, Agent: p.AgentName, You: p.ClientID == clientID,
 		Project: p.ProjectPath, PlanTitle: p.PlanTitle, ItemText: p.ItemText, Activity: p.Activity,
 		Since: p.Since.Format(time.RFC3339), LastSeen: p.LastBeat.Format(time.RFC3339), Idle: p.Idle(now),
 	}

@@ -65,6 +65,11 @@ namespace, `first-project` the project in it.
 
 ## 4. Connect your agents
 
+The quickest way is in the interface: **My agents → New agent** gives your
+agent a token that works as you in every project you can reach. It shows
+the command below with the token already filled in
+([ADR 0044](adr/0044-personal-agents.md)). Done by hand:
+
 Both supported clients connect over Streamable HTTP with the token as a
 bearer credential. The configurations are committed in
 [`deploy/mcp-clients/`](../deploy/mcp-clients/) and covered by a smoke test,

@@ -367,7 +367,7 @@ func (s *Service) ClearPresence(ctx context.Context, principalID uuid.UUID, clie
 // credential's row is not shown: it can never report again.
 func loadPresence(ctx context.Context, tx pgx.Tx, projectID *uuid.UUID) ([]presenceRow, error) {
 	rows, err := tx.Query(ctx,
-		`SELECT w.client_id, c.client_type, w.principal_id, w.project_id, n.slug || '/' || p.slug,
+		`SELECT w.client_id, c.client_type, COALESCE(c.agent_name, ''), w.principal_id, w.project_id, n.slug || '/' || p.slug,
 		        w.plan_id, w.item_id, w.ciphertext, w.nonce, w.wrapped_dek, w.project_key_version, w.since, w.last_beat
 		 FROM work_presence w
 		 JOIN client_credentials c ON c.id = w.client_id AND c.revoked_at IS NULL
@@ -384,7 +384,7 @@ func loadPresence(ctx context.Context, tx pgx.Tx, projectID *uuid.UUID) ([]prese
 		var r presenceRow
 		var ct, nonce, dek []byte
 		var kv *int
-		if err := rows.Scan(&r.ClientID, &r.ClientType, &r.PrincipalID, &r.ProjectID, &r.ProjectPath,
+		if err := rows.Scan(&r.ClientID, &r.ClientType, &r.AgentName, &r.PrincipalID, &r.ProjectID, &r.ProjectPath,
 			&r.PlanID, &r.ItemID, &ct, &nonce, &dek, &kv, &r.Since, &r.LastBeat); err != nil {
 			return nil, err
 		}

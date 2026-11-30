@@ -526,7 +526,7 @@ const SessionClientType = "session"
 // credential they are currently using, from the screen that needs it.
 func (s *Store) ListTokensForPrincipal(ctx context.Context, tx pgx.Tx, principalID uuid.UUID) ([]ClientCredential, error) {
 	return s.listCredentials(ctx, tx,
-		`WHERE principal_id = $1 AND client_type <> $2`, principalID, SessionClientType)
+		`WHERE principal_id = $1 AND client_type <> $2 AND agent_name IS NULL`, principalID, SessionClientType)
 }
 
 // ListSessionsForPrincipal lists only browser sessions, so a person can see

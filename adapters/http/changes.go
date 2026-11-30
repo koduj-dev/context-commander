@@ -10,15 +10,16 @@ import (
 )
 
 type changeResponse struct {
-	Kind   string    `json:"kind"`
-	ID     string    `json:"id"`
-	Title  string    `json:"title,omitempty"`
-	Detail string    `json:"detail"`
-	Where  string    `json:"where,omitempty"`
-	PlanID string    `json:"plan_id,omitempty"`
-	By     string    `json:"by"`
-	ByName string    `json:"by_name"`
-	At     time.Time `json:"at"`
+	Kind    string    `json:"kind"`
+	ID      string    `json:"id"`
+	Title   string    `json:"title,omitempty"`
+	Detail  string    `json:"detail"`
+	Where   string    `json:"where,omitempty"`
+	PlanID  string    `json:"plan_id,omitempty"`
+	By      string    `json:"by"`
+	ByName  string    `json:"by_name"`
+	ByAgent string    `json:"by_agent,omitempty"`
+	At      time.Time `json:"at"`
 }
 
 // projectChanges is GET /projects/{ns}/{slug}/changes?since=RFC3339: what
@@ -53,7 +54,7 @@ func (d Deps) projectChanges(w http.ResponseWriter, r *http.Request) {
 
 func toChangeResponse(c changes.Change) changeResponse {
 	r := changeResponse{Kind: c.Kind, ID: c.ID.String(), Title: c.Title, Detail: c.Detail, Where: c.Where,
-		By: c.By.String(), ByName: c.ByName, At: c.At}
+		By: c.By.String(), ByName: c.ByName, ByAgent: c.ByAgent, At: c.At}
 	if c.PlanID != uuid.Nil {
 		r.PlanID = c.PlanID.String()
 	}

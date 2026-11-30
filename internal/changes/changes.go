@@ -65,8 +65,10 @@ type Change struct {
 	Where  string
 	PlanID uuid.UUID // a step's plan; uuid.Nil otherwise
 	ByName string
-	By     uuid.UUID
-	At     time.Time
+	// ByAgent is the personal agent that acted for By, when one did.
+	ByAgent string
+	By      uuid.UUID
+	At      time.Time
 }
 
 // Service composes the domain services a change can come from.
@@ -110,7 +112,7 @@ func (s *Service) Since(ctx context.Context, principalID, projectID uuid.UUID, s
 		}
 		for _, m := range others {
 			out = append(out, Change{Kind: KindMemory, ID: m.ID, Title: m.Title, Detail: m.Kind,
-				By: m.CreatedBy, ByName: people[m.CreatedBy].Name, At: m.CreatedAt})
+				By: m.CreatedBy, ByName: people[m.CreatedBy].Name, ByAgent: m.CreatedByAgent, At: m.CreatedAt})
 		}
 	}
 
@@ -170,9 +172,10 @@ func (s *Service) handoffs(ctx context.Context, principalID, projectID uuid.UUID
 	err = db.WithPrincipal(ctx, s.pool, db.Principal{ID: principalID}, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx,
 			`SELECT h.id, h.status, h.created_by_principal, h.created_at,
-			        COALESCE(NULLIF(u.display_name, ''), u.email, sp.name, '')
+			        COALESCE(NULLIF(u.display_name, ''), u.email, sp.name, ''), COALESCE(cc.agent_name, '')
 			 FROM handoffs h
 			 JOIN principals p ON p.id = h.created_by_principal
+			 LEFT JOIN client_credentials cc ON cc.id = h.created_by_client
 			 LEFT JOIN users u ON u.id = p.user_id
 			 LEFT JOIN service_principals sp ON sp.id = p.service_principal_id
 			 WHERE h.project_id = $1 AND h.created_at > $2 AND h.created_by_principal <> $3
@@ -183,7 +186,7 @@ func (s *Service) handoffs(ctx context.Context, principalID, projectID uuid.UUID
 		}
 		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Change, error) {
 			c := Change{Kind: KindHandoff}
-			err := r.Scan(&c.ID, &c.Detail, &c.By, &c.At, &c.ByName)
+			err := r.Scan(&c.ID, &c.Detail, &c.By, &c.At, &c.ByName, &c.ByAgent)
 			return c, err
 		})
 		return err
@@ -208,11 +211,13 @@ func (s *Service) artifacts(ctx context.Context, principalID, projectID uuid.UUI
 	var out []Change
 	err = db.WithPrincipal(ctx, s.pool, db.Principal{ID: principalID}, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx,
-			`SELECT id, logical_path, version, created_by_principal, created_at, name FROM (
+			`SELECT id, logical_path, version, created_by_principal, created_at, name, agent FROM (
 			   SELECT DISTINCT ON (a.id) a.id, a.logical_path, v.version, v.created_by_principal, v.created_at,
-			          COALESCE(NULLIF(u.display_name, ''), u.email, sp.name, '') AS name
+			          COALESCE(NULLIF(u.display_name, ''), u.email, sp.name, '') AS name,
+			          COALESCE(cc.agent_name, '') AS agent
 			   FROM artifact_versions v
 			   JOIN artifacts a ON a.id = v.artifact_id
+			   LEFT JOIN client_credentials cc ON cc.id = v.created_by_client
 			   JOIN principals p ON p.id = v.created_by_principal
 			   LEFT JOIN users u ON u.id = p.user_id
 			   LEFT JOIN service_principals sp ON sp.id = p.service_principal_id
@@ -226,7 +231,7 @@ func (s *Service) artifacts(ctx context.Context, principalID, projectID uuid.UUI
 		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Change, error) {
 			c := Change{Kind: KindArtifact, Detail: "updated"}
 			var version int
-			err := r.Scan(&c.ID, &c.Title, &version, &c.By, &c.At, &c.ByName)
+			err := r.Scan(&c.ID, &c.Title, &version, &c.By, &c.At, &c.ByName, &c.ByAgent)
 			if version == 1 {
 				c.Detail = "created"
 			}

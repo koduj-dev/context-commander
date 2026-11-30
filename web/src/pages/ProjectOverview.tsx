@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "../i18n";
+import { actorName } from "../lib/actor";
 import { useAuth } from "../app/auth";
 import { useFormat } from "../app/prefs";
 import {
@@ -531,6 +532,10 @@ function RecentMemories() {
     };
   }, [namespace, slug]);
   const items = list.data?.items ?? [];
+  const authorOf = (m: (typeof items)[number]) => {
+    const name = list.data?.people[m.created_by]?.name;
+    return name ? actorName(t, name, m.created_by_agent) : undefined;
+  };
   return (
     <Panel
       title={t("overview.memories")}
@@ -553,12 +558,7 @@ function RecentMemories() {
               <div className="what">
                 <span>{m.title}</span>
                 <div className="sub-line">
-                  {[
-                    list.data?.people[m.created_by]?.name,
-                    m.branch,
-                    m.ticket_key,
-                    f.relative(m.created_at),
-                  ]
+                  {[authorOf(m), m.branch, m.ticket_key, f.relative(m.created_at)]
                     .filter(Boolean)
                     .join(" · ")}
                 </div>

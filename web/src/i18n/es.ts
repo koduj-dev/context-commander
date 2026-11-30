@@ -377,6 +377,25 @@ export const es: Partial<Record<MessageKey, string>> = {
   "admin.securityEmptyBody":
     "Ninguna denegación, ninguna credencial desconocida, nada que mirar. Ese es el caso bueno.",
 
+  "agents.title": "Mis agentes",
+  "agents.lead":
+    "Un agente que trabaja como usted: en cada proyecto al que tiene acceso y en ningún otro. Lo que hace aparece como «usted · agente», y revocarlo nunca afecta a su propio acceso.",
+  "agents.empty": "Todavía no hay agentes",
+  "agents.emptyBody":
+    "Cree uno y pegue el comando que le da en el repositorio donde trabaja el agente.",
+  "agents.column.name": "Agente",
+  "agents.create": "Nuevo agente",
+  "agents.name": "Nombre del agente",
+  "agents.namePlaceholder": "Nombre del agente, p. ej. claude-laptop",
+  "agents.created": "{name} está listo",
+  "agents.createdBody":
+    "El token va en los comandos de abajo y solo se muestra ahora. Pegue el de su cliente en el repositorio donde trabaja el agente.",
+  "agents.claudeCode": "Claude Code",
+  "agents.codex": "Codex CLI — ~/.codex/config.toml, con el token en CC_TOKEN",
+  "agents.confirmRevoke":
+    "¿Revocar el agente {name}? Deja de funcionar en su próxima petición; su propio acceso no cambia.",
+  "agents.actingFor": "{person} · {via}",
+
   "tokens.title": "Tokens de acceso",
   "tokens.lead":
     "Las credenciales que usa desde una CLI, un editor o un cliente MCP. Cada una es solo suya — desde aquí no hay forma de emitir un token para otra persona.",

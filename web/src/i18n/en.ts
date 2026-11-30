@@ -454,6 +454,25 @@ export const en = {
   "admin.securityEmptyBody":
     "No refusals, no unknown credentials, nothing to look at. That is the good case.",
 
+  "agents.title": "My agents",
+  "agents.lead":
+    "An agent that works as you: in every project you can reach, and nowhere else. What it does shows as “you · agent”, and revoking it never touches your own access.",
+  "agents.empty": "No agents yet",
+  "agents.emptyBody":
+    "Create one, then paste the command it gives you into the repository the agent works in.",
+  "agents.column.name": "Agent",
+  "agents.create": "New agent",
+  "agents.name": "Agent name",
+  "agents.namePlaceholder": "Agent name, e.g. claude-laptop",
+  "agents.created": "{name} is ready",
+  "agents.createdBody":
+    "The token is in the commands below and is shown only now. Paste the one for your client in the repository the agent works in.",
+  "agents.claudeCode": "Claude Code",
+  "agents.codex": "Codex CLI — ~/.codex/config.toml, with the token in CC_TOKEN",
+  "agents.confirmRevoke":
+    "Revoke the agent {name}? It stops working on its next request; your own access is unaffected.",
+  "agents.actingFor": "{person} · {via}",
+
   "tokens.title": "Access tokens",
   "tokens.lead":
     "The credentials you use from a CLI, an editor or an MCP client. Each one is yours alone — there is no way to issue a token for someone else from here.",

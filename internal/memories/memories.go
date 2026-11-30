@@ -109,8 +109,11 @@ type Memory struct {
 	SupersededBy    *uuid.UUID
 	CreatedBy       uuid.UUID
 	CreatedByClient *uuid.UUID
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	// CreatedByAgent is the personal agent that wrote it, when one did
+	// (docs/adr/0044); CreatedBy is then the person it acts for.
+	CreatedByAgent string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 // NewMemory is what Create takes. Kind defaults to note.
