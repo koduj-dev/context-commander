@@ -18,6 +18,10 @@ All notable changes to Context Commander are documented here. The format follows
 
 ### Fixed
 
+- **The agents directory offered the wrong id to copy.** It showed the agent
+  record's id, which a project's Members refuses; it now shows the principal
+  id, the one Members takes.
+
 - **The KPI rows on the dashboard and on a project's overview had no
   panels**, so the four numbers sat on the page as bare text, unlike the
   same row in the administration. Each now sits in its own panel, and the
