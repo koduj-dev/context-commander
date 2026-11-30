@@ -438,11 +438,12 @@ function AgentRow({ agent }: { agent: ServicePrincipal }) {
           <Cell
             primary={<Mono>{agent.name}</Mono>}
             secondary={
-              agent.description ? (
-                <span className="dim">{agent.description}</span>
-              ) : (
-                <Copyable value={agent.id} />
-              )
+              <>
+                {agent.description && <span className="dim">{agent.description}</span>}
+                {/* The principal id, not the agent record's: it is what a
+                    project's Members takes, and the two used to be confused. */}
+                {agent.principal_id && <Copyable value={agent.principal_id} />}
+              </>
             }
           />
         </td>
