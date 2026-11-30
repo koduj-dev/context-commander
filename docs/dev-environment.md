@@ -20,8 +20,10 @@ For behaviours of the app itself that are easy to get wrong, see
 
 ## Local services
 
-`make dev-up` starts Postgres (`:5432`). Two more services sit behind profiles because
-nothing in everyday work needs them: `--profile s3` for an S3 server to poke
+`make dev-up` starts Postgres on `localhost:15432`, not 5432: a Postgres
+installed on the same machine, such as one under a packaged `ccd`, owns the
+default port. `CC_DEV_PG_PORT` changes it. Two more services sit behind
+profiles because nothing in everyday work needs them: `--profile s3` for an S3 server to poke
 `internal/storage/s3` at (`:9090`), and `--profile ldap` for a seeded directory to develop
 LDAP sign-in against (`:1389`)
 via `deploy/docker-compose.yml`. Both are named-volume-backed, not bind-mounted
@@ -37,10 +39,10 @@ Two DB roles matter, defined in `deploy/postgres/init/01-roles.sql`
 | `cc_app` | the only role the running server (and `ccd`) connects as | enforced |
 
 ```bash
-export CC_DATABASE_URL=postgres://cc_owner:cc_owner_dev_password@localhost:5432/context_commander?sslmode=disable
+export CC_DATABASE_URL=postgres://cc_owner:cc_owner_dev_password@localhost:15432/context_commander?sslmode=disable
 ./bin/ccd migrate
 
-export CC_DATABASE_URL=postgres://cc_app:cc_app_dev_password@localhost:5432/context_commander?sslmode=disable
+export CC_DATABASE_URL=postgres://cc_app:cc_app_dev_password@localhost:15432/context_commander?sslmode=disable
 ./bin/ccd bootstrap --email you@example.com --name "Your Name"
 ```
 

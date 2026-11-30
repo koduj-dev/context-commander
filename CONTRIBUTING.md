@@ -45,9 +45,9 @@ git clone git@github.com:koduj-dev/context-commander.git
 cd context-commander
 make dev-up                                              # Postgres
 make build                                                # -> bin/ccd
-CC_DATABASE_URL=postgres://cc_owner:cc_owner_dev_password@localhost:5432/context_commander?sslmode=disable \
+CC_DATABASE_URL=postgres://cc_owner:cc_owner_dev_password@localhost:15432/context_commander?sslmode=disable \
   ./bin/ccd migrate
-CC_DATABASE_URL=postgres://cc_app:cc_app_dev_password@localhost:5432/context_commander?sslmode=disable \
+CC_DATABASE_URL=postgres://cc_app:cc_app_dev_password@localhost:15432/context_commander?sslmode=disable \
   ./bin/ccd bootstrap --email you@example.com --name "Your Name"
 ```
 

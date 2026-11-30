@@ -12,11 +12,12 @@ SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct 2>/dev/null)
 export SOURCE_DATE_EPOCH
 
 GOBIN := $(shell go env GOPATH)/bin
-DB_OWNER_URL ?= postgres://cc_owner:cc_owner_dev_password@localhost:5432/context_commander?sslmode=disable
+CC_DEV_PG_PORT ?= 15432
+DB_OWNER_URL ?= postgres://cc_owner:cc_owner_dev_password@localhost:$(CC_DEV_PG_PORT)/context_commander?sslmode=disable
 
 dev-up:
 	docker compose -f deploy/docker-compose.yml up -d
-	@echo "Postgres on localhost:5432 — add --profile s3 or --profile ldap for those"
+	@echo "Postgres on localhost:$(CC_DEV_PG_PORT) — add --profile s3 or --profile ldap for those"
 
 dev-down:
 	docker compose -f deploy/docker-compose.yml down
