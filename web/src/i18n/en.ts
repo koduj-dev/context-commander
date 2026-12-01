@@ -104,6 +104,8 @@ export const en = {
   "account.deleteButton": "Delete my account",
   "update.available": "Version {latest} is available; this installation runs {current}.",
   "update.notes": "Release notes",
+  "auth.tokenSessionNote":
+    "You signed in with an access token. You can read and edit, but approving, accepting and deleting need you signed in with a password, a passkey or single sign-on, because anything holding your token could make this session.",
   "account.password": "Password",
   "account.passwordLead":
     "Used to sign in to this interface. Agents and the CLI use access tokens instead, which are managed separately.",
@@ -115,8 +117,9 @@ export const en = {
   "account.passwordSet": "Password changed.",
   "account.passwordMismatch": "The two new passwords do not match.",
   "account.currentWrong": "The current password is not correct.",
-  "account.noPasswordYet":
-    "This account has no password yet. You are signed in with an access token, which is proof enough to set one.",
+  "account.noPasswordYet": "This account has no password yet. Set one to sign in with it as well.",
+  "account.firstPasswordNeedsPerson":
+    "This account has no password, and you signed in with an access token. A first password needs you signed in with single sign-on or a passkey, because anything holding your token could set it. Ask an administrator to set one for you. An operator can also run ccd user set-password on the server.",
 
   "account.sessions": "Sessions",
   "account.sessionsLead":
@@ -148,6 +151,8 @@ export const en = {
   "error.forbidden.body":
     "Your role on this project does not include the capability this screen needs. Ask an owner or admin if you should.",
   "error.notFound.title": "Not found",
+  "error.needsPerson.body":
+    "Only a person signed in with a password, a passkey or single sign-on can do this. A token, or a session started from one, cannot.",
   "error.notFound.body": "This either does not exist or is not visible to you.",
   "error.conflict.generic": "That could not be done",
   "error.unavailable.title": "The server is not responding",
@@ -411,6 +416,13 @@ export const en = {
   "admin.setPassword": "Set password",
   "admin.setPasswordFor": "Set a password for {name}",
   "admin.passwordSetFor": "Password set. {name} can sign in with it now.",
+  "admin.resetAccess": "Their sessions, tokens and agents",
+  "admin.resetKeepAccess": "Keep them",
+  "admin.resetRevokeAccess": "Revoke them all",
+  "admin.resetRevokeHelp":
+    "Signs them out everywhere and revokes every token and personal agent they have. Choose this if the account may be in someone else's hands.",
+  "admin.passwordResetRevoked":
+    "{count, plural, one {# session, token or agent was revoked.} other {# sessions, tokens and agents were revoked.}}",
   "admin.setPasswordLead":
     "This is the power to sign in as them — the same as issuing them a token, which this screen already does. Tell them the password out of band; it is shown nowhere after this.",
   "admin.createUserLead": "A person who can hold a token and be added to projects.",

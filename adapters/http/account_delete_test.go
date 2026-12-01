@@ -25,6 +25,10 @@ func TestAccountDeletionOverHTTP(t *testing.T) {
 	aliceCookie, bobCookie := f.signIn(alice), f.signIn(bob)
 
 	f.mustDo(http.MethodDelete, "/v1/me", bob, []byte(`{"confirm":"del-bob@example.test"}`), http.StatusForbidden, "with a token")
+	// Nor from a session exchanged for the token (docs/adr/0046).
+	if r := f.cookieDo(http.MethodDelete, "/v1/me", f.signInWithToken(bob), `{"confirm":"del-bob@example.test"}`); r.status != http.StatusForbidden || !strings.Contains(r.body, "needs_person") {
+		t.Errorf("from a token session: %d %s", r.status, r.body)
+	}
 	if r := f.cookieDo(http.MethodDelete, "/v1/me", bobCookie, `{"confirm":"someone@else"}`); r.status != http.StatusBadRequest {
 		t.Errorf("wrong confirmation: %d %s", r.status, r.body)
 	}

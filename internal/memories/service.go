@@ -392,7 +392,7 @@ func (s *Service) Update(ctx context.Context, principalID uuid.UUID, clientID *u
 		// or that it is a decision takes a person in the interface. An agent
 		// proposes a new decision with Supersede instead (docs/adr/0045).
 		if m.Kind == KindDecision && changesDecision(m, u) {
-			person, err := identity.IsBrowserSession(ctx, tx, principalID, clientID)
+			person, err := identity.IsPersonSignedIn(ctx, tx, principalID, clientID)
 			if err != nil {
 				return err
 			}

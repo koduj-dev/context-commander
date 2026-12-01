@@ -106,6 +106,8 @@ export const fr: Partial<Record<MessageKey, string>> = {
   "account.deleteButton": "Supprimer mon compte",
   "update.available": "La version {latest} est disponible ; cette installation exécute {current}.",
   "update.notes": "Notes de version",
+  "auth.tokenSessionNote":
+    "Vous êtes connecté avec un token d’accès. Vous pouvez lire et modifier, mais approuver, accepter et supprimer exigent une connexion par mot de passe, passkey ou authentification unique, car tout ce qui détient votre token pourrait créer cette session.",
   "account.password": "Mot de passe",
   "account.passwordLead":
     "Sert à se connecter à cette interface. Les agents et la ligne de commande utilisent des tokens d’accès, gérés séparément.",
@@ -118,7 +120,9 @@ export const fr: Partial<Record<MessageKey, string>> = {
   "account.passwordMismatch": "Les deux nouveaux mots de passe ne correspondent pas.",
   "account.currentWrong": "Le mot de passe actuel est incorrect.",
   "account.noPasswordYet":
-    "Ce compte n’a pas encore de mot de passe. Vous êtes connecté avec un token d’accès, ce qui suffit comme preuve pour en définir un.",
+    "Ce compte n’a pas encore de mot de passe. Définissez-en un pour vous connecter aussi avec.",
+  "account.firstPasswordNeedsPerson":
+    "Ce compte n’a pas de mot de passe, et vous êtes connecté avec un token d’accès. Un premier mot de passe exige une connexion par authentification unique ou passkey, car tout ce qui détient votre token pourrait le définir. Demandez à un administrateur de vous en définir un. Un opérateur peut aussi lancer ccd user set-password sur le serveur.",
   "account.sessions": "Sessions",
   "account.sessionsLead":
     "Où ce compte est connecté. Mettre fin à une session invalide son cookie immédiatement, sur quelque machine qu’il se trouve.",
@@ -151,6 +155,8 @@ export const fr: Partial<Record<MessageKey, string>> = {
   "error.forbidden.body":
     "Votre rôle sur ce projet n’inclut pas la capacité dont cet écran a besoin. Demandez à un propriétaire ou à un administrateur si cela devrait être le cas.",
   "error.notFound.title": "Introuvable",
+  "error.needsPerson.body":
+    "Seule une personne connectée par mot de passe, passkey ou authentification unique peut faire cela. Un token, ou une session ouverte avec, ne le peut pas.",
   "error.notFound.body": "Ceci n’existe pas, ou ne vous est pas visible.",
   "error.conflict.generic": "Cette action n’a pas pu être effectuée",
   "error.unavailable.title": "Le serveur ne répond pas",
@@ -413,6 +419,13 @@ export const fr: Partial<Record<MessageKey, string>> = {
   "admin.setPassword": "Définir le mot de passe",
   "admin.setPasswordFor": "Définir un mot de passe pour {name}",
   "admin.passwordSetFor": "Mot de passe défini. {name} peut s’en servir dès maintenant.",
+  "admin.resetAccess": "Ses sessions, tokens et agents",
+  "admin.resetKeepAccess": "Les conserver",
+  "admin.resetRevokeAccess": "Tout révoquer",
+  "admin.resetRevokeHelp":
+    "La déconnecte partout et révoque tous ses tokens et agents personnels. Choisissez ceci si le compte peut être entre d’autres mains.",
+  "admin.passwordResetRevoked":
+    "{count, plural, one {# session, token ou agent a été révoqué.} other {# sessions, tokens et agents ont été révoqués.}}",
   "admin.setPasswordLead":
     "C’est le pouvoir de se connecter à sa place — comme lui délivrer un token, ce que cet écran fait déjà. Transmettez-lui le mot de passe par un autre canal ; il n’est affiché nulle part ensuite.",
   "admin.createUserLead": "Une personne qui peut détenir un token et être ajoutée à des projets.",

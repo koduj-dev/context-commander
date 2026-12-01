@@ -93,6 +93,7 @@ func (d Deps) authenticateMiddleware(next http.Handler) http.Handler {
 		ctx := context.WithValue(r.Context(), ctxKeyPrincipalID, cred.PrincipalID)
 		ctx = context.WithValue(ctx, ctxKeyClientID, cred.ID)
 		ctx = context.WithValue(ctx, ctxKeyPasswordChange, cred.PasswordChangeRequired)
+		ctx = context.WithValue(ctx, ctxKeySignedInWith, cred.SignedInWith)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -194,6 +195,12 @@ func allowedBeforePasswordChange(r *http.Request) bool {
 		return true
 	}
 	return false
+}
+
+// signedInWithFrom is how the request's session began; empty for a token.
+func signedInWithFrom(ctx context.Context) identity.SignInMethod {
+	v, _ := ctx.Value(ctxKeySignedInWith).(identity.SignInMethod)
+	return v
 }
 
 func passwordChangeRequiredFrom(ctx context.Context) bool {

@@ -72,7 +72,7 @@ func TestAMessageReachesTheAgentAtItsNextToolCall(t *testing.T) {
 	}
 	browser := uuid.New()
 	if err := db.WithoutPrincipal(ctx, f.ownerPool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO client_credentials (id, principal_id, client_type, token_hash) VALUES ($1, $2, 'session', 'unused')`, browser, principalID)
+		_, err := tx.Exec(ctx, `INSERT INTO client_credentials (id, principal_id, client_type, token_hash, signed_in_with) VALUES ($1, $2, 'session', 'unused', 'password')`, browser, principalID)
 		return err
 	}); err != nil {
 		t.Fatal(err)

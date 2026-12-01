@@ -207,7 +207,7 @@ func newInstallationCreateUserCmd() *cobra.Command {
 			svc := installation.NewService(pool, installation.NewStore(), identity.NewStore())
 			u, err := // nil: the CLI already has `ccd user set-password`, which reads from
 				// stdin rather than from an argument visible in `ps`.
-				svc.CreateUser(cmd.Context(), principalID, callerUserID, email, name, nil)
+				svc.CreateUser(cmd.Context(), principalID, nil, callerUserID, email, name, nil)
 			if err != nil {
 				return err
 			}

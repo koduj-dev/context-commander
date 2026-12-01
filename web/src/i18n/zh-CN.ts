@@ -107,6 +107,8 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   "account.deleteButton": "删除我的账户",
   "update.available": "{latest} 版本已发布；此安装运行的是 {current}。",
   "update.notes": "发布说明",
+  "auth.tokenSessionNote":
+    "你是用访问 token 登录的。你可以查看和编辑，但批准、接受和删除需要用密码、passkey 或单点登录登录，因为任何持有你 token 的程序都能创建这个会话。",
   "account.password": "密码",
   "account.passwordLead": "用于登录此界面。agent 和命令行使用访问 token，单独管理。",
   "account.currentPassword": "当前密码",
@@ -117,8 +119,9 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   "account.passwordSet": "密码已修改。",
   "account.passwordMismatch": "两次输入的新密码不一致。",
   "account.currentWrong": "当前密码不正确。",
-  "account.noPasswordYet":
-    "此账号还没有密码。你是用访问 token 登录的，这已足以作为设置密码的凭据。",
+  "account.noPasswordYet": "此账号还没有密码。设置一个，也可以用密码登录。",
+  "account.firstPasswordNeedsPerson":
+    "此账号没有密码，而你是用访问 token 登录的。设置第一个密码需要用单点登录或 passkey 登录，因为任何持有你 token 的程序都能设置它。请让管理员为你设置一个。运维人员也可以在服务器上运行 ccd user set-password。",
   "account.sessions": "会话",
   "account.sessionsLead":
     "此账号在哪些地方处于登录状态。结束一个会话会立即使它的 cookie 失效，无论它在哪台机器上。",
@@ -151,6 +154,8 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   "error.forbidden.body":
     "你在该项目中的角色不包含此页面所需的能力。如果你认为应该拥有，请联系所有者或管理员。",
   "error.notFound.title": "未找到",
+  "error.needsPerson.body":
+    "只有用密码、passkey 或单点登录登录的人才能执行此操作。token 或由 token 开启的会话不行。",
   "error.notFound.body": "它不存在，或者对你不可见。",
   "error.conflict.generic": "该操作无法完成",
   "error.unavailable.title": "服务器没有响应",
@@ -407,6 +412,12 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   "admin.setPassword": "设置密码",
   "admin.setPasswordFor": "为 {name} 设置密码",
   "admin.passwordSetFor": "密码已设置。{name} 现在可以用它登录。",
+  "admin.resetAccess": "其会话、token 和 agent",
+  "admin.resetKeepAccess": "保留",
+  "admin.resetRevokeAccess": "全部撤销",
+  "admin.resetRevokeHelp":
+    "在所有地方注销此人，并撤销其所有 token 和个人 agent。如果账号可能落入他人之手，请选择此项。",
+  "admin.passwordResetRevoked": "{count, plural, other {已撤销 # 个会话、token 或 agent。}}",
   "admin.setPasswordLead":
     "这等于拥有以该用户身份登录的能力——与为他签发 token 相同，而本页面已经能那么做。请通过其他渠道把密码告诉他；此后任何地方都不再显示。",
   "admin.createUserLead": "一个可以持有 token、并被加入项目的人。",

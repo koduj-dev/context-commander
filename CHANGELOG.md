@@ -6,6 +6,47 @@ All notable changes to Context Commander are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- **Only a sign-in passes for a person.** Approving a skill, accepting an
+  idea, deciding about a decision, deleting an account or a project and
+  creating a personal agent now need a session begun with a password, a
+  passkey, the directory or single sign-on. A session exchanged for an
+  access token (`POST /v1/auth/token`) still works for reading and editing,
+  but whoever holds the token, an agent included, can make one, so it no
+  longer counts as the person. The interface says when a session came from
+  a token. [ADR 0046](docs/adr/0046-only-a-sign-in-is-a-person.md).
+- **A first password needs the person.** `PUT /v1/me/password` on an
+  account without a password used to accept any of its credentials, so an
+  agent holding its token could give it a password and sign in with it. It
+  now takes a session that proves a person; otherwise an administrator
+  sets one, or an operator runs `ccd user set-password`.
+- **An administrator's password reset, and creating an account with a
+  password, need the administrator signed in**, not their token: a password
+  is the power to sign in as someone.
+- **A session from a token no longer accepts project invitations.** They
+  wait for the person's next sign-in with a password, a passkey or single
+  sign-on.
+
+### Added
+
+- **A password reset can revoke everything.** An administrator resetting
+  someone's password can also end their sessions and revoke their tokens
+  and personal agents (`revoke_credentials` on
+  `PUT /v1/installation/users/{id}/password`, which now answers 200 with
+  how many it revoked). Keeping them stays the default. A token being
+  issued at that moment is either refused or revoked with the rest.
+- `GET /v1/me` says how the session began (`signed_in_with`) and whether it
+  may do what only a person may (`signed_in_as_person`).
+
+### Upgrading
+
+- **Migration 000055** adds the sign-in method to sessions. Sessions that
+  exist when it runs have none, so everyone signs in again before they can
+  approve anything; reading and editing keep working.
+- If you reach the interface only with the token `ccd bootstrap` printed,
+  run `ccd user set-password` once.
+
 ## [0.1.0-beta.7] — 2026-12-01
 
 The memories-never-disappear release, and a security release: every edit

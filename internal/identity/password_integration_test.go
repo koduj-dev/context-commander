@@ -172,7 +172,7 @@ func TestSessionIsAnOrdinaryCredential(t *testing.T) {
 
 	principalID := seedUserWithPassword(t, ctx, pool, "session@example.test", "correct horse battery staple")
 
-	token, cred, err := identity.IssueSession(ctx, pool, principalID)
+	token, cred, err := identity.IssueSession(ctx, pool, principalID, identity.SignInPassword)
 	if err != nil {
 		t.Fatalf("IssueSession: %v", err)
 	}
@@ -226,7 +226,7 @@ func TestSessionsAndTokensAreListedSeparately(t *testing.T) {
 	if err != nil {
 		t.Fatalf("issue PAT: %v", err)
 	}
-	if _, _, err := identity.IssueSession(ctx, pool, principalID); err != nil {
+	if _, _, err := identity.IssueSession(ctx, pool, principalID, identity.SignInPassword); err != nil {
 		t.Fatalf("IssueSession: %v", err)
 	}
 

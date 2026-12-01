@@ -40,10 +40,7 @@ func newMessagesBench(t *testing.T, f *fixture, user string) *messagesBench {
 	body, _ := json.Marshal(map[string]string{"project": user + "/work", "name": "Work"})
 	f.mustDo(http.MethodPost, "/v1/projects", b.owner, body, http.StatusCreated, "create project")
 	b.agentID = f.tokenIDOf(b.owner)
-	signIn := f.post("/v1/auth/token", fmt.Sprintf(`{"token":%q}`, b.owner))
-	if b.cookie = signIn.sessionCookie(); b.cookie == nil {
-		t.Fatalf("sign in: %d %s", signIn.status, signIn.body)
-	}
+	b.cookie = f.signIn(b.owner)
 	return b
 }
 
@@ -87,6 +84,10 @@ func TestMessagesOverHTTP(t *testing.T) {
 		t.Errorf("send with a PAT: code %q, want needs_person", refusal.Error.Code)
 	}
 	f.mustDo(http.MethodPost, b.base+"/messages", outsider, []byte(`{"body":"hi"}`), http.StatusNotFound, "send as an outsider")
+	// Nor from a session exchanged for the token (docs/adr/0046).
+	if r := f.cookieDo(http.MethodPost, b.base+"/messages", f.signInWithToken(b.owner), `{"body":"hi"}`); r.status != http.StatusForbidden || !strings.Contains(r.body, "needs_person") {
+		t.Errorf("send from a token session: %d %s", r.status, r.body)
+	}
 	if r := b.sendAsPerson(`{"body":""}`); r.status != http.StatusBadRequest {
 		t.Errorf("empty body: %d %s", r.status, r.body)
 	}

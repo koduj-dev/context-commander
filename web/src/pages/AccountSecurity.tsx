@@ -26,11 +26,11 @@ const MIN_PASSWORD = 12;
 /**
  * Setting or changing the password this account signs in with.
  *
- * The current password is asked for only when one exists. That is not a gap:
- * someone signed in with an access token already holds a valid credential for
- * this account, which is stronger proof than knowing the old password — and
- * without it, anyone who arrived by token could never set a first password
- * without an administrator.
+ * The current password is asked for only when one exists. A first password
+ * takes the person themselves, signed in with single sign-on, the directory
+ * or a passkey (docs/adr/0046): from an access token it would let an agent
+ * holding that token give the account a password and pass for the person.
+ * Someone who has only a token is told to ask an administrator.
  */
 export function PasswordPanel({ onChanged }: { onChanged?: () => void } = {}) {
   const t = useT();
@@ -81,6 +81,14 @@ export function PasswordPanel({ onChanged }: { onChanged?: () => void } = {}) {
   if (!isUser) return null;
 
   const canSubmit = next.length >= MIN_PASSWORD && again.length >= MIN_PASSWORD;
+
+  if (!hasPassword && !me?.signed_in_as_person) {
+    return (
+      <Panel title={t("account.password")}>
+        <Note tone="info">{t("account.firstPasswordNeedsPerson")}</Note>
+      </Panel>
+    );
+  }
 
   return (
     <Panel title={t("account.password")}>

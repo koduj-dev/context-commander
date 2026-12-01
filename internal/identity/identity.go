@@ -68,6 +68,9 @@ type ClientCredential struct {
 	// temporary password an administrator set (docs/adr/0041). Such a
 	// session may do nothing but change it. Never set on a token.
 	PasswordChangeRequired bool
+	// SignedInWith is how a browser session began (docs/adr/0046); empty
+	// for a token, and for a session made before it was recorded.
+	SignedInWith SignInMethod
 }
 
 // Active reports whether the credential can currently authenticate a

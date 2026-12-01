@@ -23,6 +23,7 @@ import {
   Pager,
   Panel,
   Row,
+  Seg,
   Stack,
   Tabs,
   TextField,
@@ -607,8 +608,12 @@ function SetPassword({ user }: { user: InstallationUser }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
+  // Keeping is the default: the commonest reset is a forgotten password, and
+  // that should not cost someone their agents. Revoking is for an account
+  // that may be in someone else's hands.
+  const [access, setAccess] = useState<"keep" | "revoke">("keep");
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const [revoked, setRevoked] = useState<number | null>(null);
   const [failure, setFailure] = useState<unknown>();
 
   const who = user.display_name || user.email;
@@ -618,9 +623,10 @@ function SetPassword({ user }: { user: InstallationUser }) {
     setBusy(true);
     setFailure(undefined);
     try {
-      await api.setUserPassword(user.id, password);
+      const res = await api.setUserPassword(user.id, password, access === "revoke");
       setPassword("");
-      setDone(true);
+      setRevoked(res.revoked_credentials);
+      setAccess("keep");
       setOpen(false);
     } catch (err) {
       setFailure(err);
@@ -635,9 +641,12 @@ function SetPassword({ user }: { user: InstallationUser }) {
         <Btn small onClick={() => setOpen(true)}>
           {t("admin.setPassword")}
         </Btn>
-        {done && (
+        {revoked !== null && (
           <div className="mt">
-            <Note tone="info">{t("admin.passwordSetFor", { name: who })}</Note>
+            <Note tone="info">
+              {t("admin.passwordSetFor", { name: who })}
+              {revoked > 0 && <> {t("admin.passwordResetRevoked", { count: revoked })}</>}
+            </Note>
           </div>
         )}
       </>
@@ -656,6 +665,16 @@ function SetPassword({ user }: { user: InstallationUser }) {
         grow
         labelled
       />
+      <Seg
+        label={t("admin.resetAccess")}
+        value={access}
+        onChange={setAccess}
+        options={[
+          { value: "keep", label: t("admin.resetKeepAccess") },
+          { value: "revoke", label: t("admin.resetRevokeAccess") },
+        ]}
+      />
+      {access === "revoke" && <p className="sec">{t("admin.resetRevokeHelp")}</p>}
       <Row gap="sm">
         <Btn
           kind="primary"
@@ -670,6 +689,7 @@ function SetPassword({ user }: { user: InstallationUser }) {
           onClick={() => {
             setOpen(false);
             setPassword("");
+            setAccess("keep");
             setFailure(undefined);
           }}
         >

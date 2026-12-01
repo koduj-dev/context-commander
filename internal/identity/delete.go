@@ -78,7 +78,7 @@ func DeleteUser(ctx context.Context, pool *db.Pool, principalID uuid.UUID, clien
 
 // requireBrowserSession: a user principal on a browser session credential.
 func requireBrowserSession(ctx context.Context, tx pgx.Tx, principalID uuid.UUID, clientID *uuid.UUID) error {
-	ok, err := isBrowserSession(ctx, tx, principalID, clientID)
+	ok, err := IsPersonSignedIn(ctx, tx, principalID, clientID)
 	if err != nil {
 		return err
 	}

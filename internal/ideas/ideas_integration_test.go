@@ -106,7 +106,7 @@ func (f *fixture) join(projectID uuid.UUID, name string, role projects.Role) mem
 			return err
 		}
 		if _, err := tx.Exec(f.ctx,
-			`INSERT INTO client_credentials (id, principal_id, client_type, token_hash) VALUES ($1, $2, 'claude-code', 'unused'), ($3, $2, 'session', 'unused')`,
+			`INSERT INTO client_credentials (id, principal_id, client_type, token_hash, signed_in_with) VALUES ($1, $2, 'claude-code', 'unused', NULL), ($3, $2, 'session', 'unused', 'password')`,
 			m.clientID, m.principalID, m.sessionID); err != nil {
 			return err
 		}

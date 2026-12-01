@@ -456,7 +456,7 @@ func (d Deps) finishOIDCSignIn(w http.ResponseWriter, r *http.Request) {
 		signInFailed(w, r, "oidc_failed")
 		return
 	}
-	if _, err := d.startSession(w, r, principal.ID); err != nil {
+	if _, err := d.startSession(w, r, principal.ID, identity.SignInOIDC, nil); err != nil {
 		slog.ErrorContext(r.Context(), "could not start a session after oidc sign-in",
 			"err", err, "request_id", middleware.GetReqID(r.Context()))
 		signInFailed(w, r, "oidc_failed")

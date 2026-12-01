@@ -2,7 +2,6 @@ package http_test
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -74,11 +73,14 @@ func TestTheIdeaLoopOverHTTP(t *testing.T) {
 		t.Fatalf("accept with a PAT: code %q, want needs_person", refusal.Error.Code)
 	}
 
-	signIn := f.post("/v1/auth/token", fmt.Sprintf(`{"token":%q}`, owner))
-	cookie := signIn.sessionCookie()
-	if cookie == nil {
-		t.Fatalf("sign-in with the token: %d %s", signIn.status, signIn.body)
+	// A session exchanged for the token is not a person either: an agent
+	// holding the token could make it (docs/adr/0046).
+	if r := f.cookieDo(http.MethodPost, base+"/"+idea.ID+"/accept", f.signInWithToken(owner), ""); r.status != http.StatusForbidden ||
+		!strings.Contains(string(r.body), "needs_person") {
+		t.Fatalf("accept from a token session: %d %s, want 403 needs_person", r.status, r.body)
 	}
+
+	cookie := f.signIn(owner)
 	req := f.request(http.MethodPost, base+"/"+idea.ID+"/accept", "")
 	req.AddCookie(cookie)
 	req.Header.Set("X-Requested-With", "cc-web")

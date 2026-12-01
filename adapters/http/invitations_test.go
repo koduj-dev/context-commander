@@ -96,12 +96,18 @@ func TestAnInvitationForAnExistingAccountAndWhoMayInvite(t *testing.T) {
 	f.wantStatus(http.MethodPost, base, reader, []byte(`{"email":"bob@example.test","role":"READER"}`), http.StatusForbidden, "reader invites")
 	f.wantStatus(http.MethodGet, base, reader, nil, http.StatusForbidden, "reader lists")
 
-	f.newUserWithToken("bob@example.test")
+	bobToken := f.newUserWithToken("bob@example.test")
 	f.setLocalPassword("bob@example.test", "correct horse battery staple")
 	var inv struct{ ID string }
 	f.mustDecode(http.MethodPost, base, owner, []byte(`{"email":"bob@example.test","role":"READER"}`), http.StatusCreated, "invite bob", &inv)
 	if f.projectRoleOf("bob@example.test", "inv2-owner/app") != "" {
 		t.Fatal("an existing account joined before signing in")
+	}
+	// A session from bob's token does not accept it: whoever holds the token
+	// could make that session (docs/adr/0046).
+	f.signInWithToken(bobToken)
+	if f.projectRoleOf("bob@example.test", "inv2-owner/app") != "" {
+		t.Fatal("a token session accepted an invitation")
 	}
 	r := f.post("/v1/auth/password", `{"email":"bob@example.test","password":"correct horse battery staple"}`)
 	if r.status != http.StatusOK {

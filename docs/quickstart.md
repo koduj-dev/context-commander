@@ -51,6 +51,16 @@ export CC_TOKEN="cc_..."      # paste the token from the command above
 The bootstrap user is also the first installation admin, so there is no
 second escalation step and no manual SQL (docs/adr/0017).
 
+To sign in to the interface, give yourself a password (it is read from the
+prompt, never from a flag):
+
+```bash
+docker compose run --rm app user set-password --email you@example.com
+```
+
+A session from the token alone can read and edit, but cannot approve,
+accept or delete anything (docs/adr/0046).
+
 ## 3. Create a project
 
 ```bash

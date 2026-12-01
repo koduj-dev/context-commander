@@ -207,6 +207,11 @@ export function Shell() {
         </div>
         <main className="page" id="main" tabIndex={-1}>
           {me?.is_installation_admin && <UpdateNotice />}
+          {me?.signed_in_with === "token" && (
+            <div className="mb">
+              <Note tone="warn">{t("auth.tokenSessionNote")}</Note>
+            </div>
+          )}
           <Outlet />
         </main>
 

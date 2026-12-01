@@ -15,6 +15,7 @@ const (
 	ctxKeyClientID
 	ctxKeyProject
 	ctxKeyPasswordChange
+	ctxKeySignedInWith
 )
 
 func principalIDFrom(ctx context.Context) uuid.UUID {

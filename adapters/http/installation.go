@@ -66,7 +66,7 @@ func (d Deps) createInstallationUser(w http.ResponseWriter, r *http.Request) {
 		passwordHash = &hash
 	}
 
-	u, err := d.Installation.CreateUser(r.Context(), principalID, callerUserID, body.Email, body.DisplayName, passwordHash)
+	u, err := d.Installation.CreateUser(r.Context(), principalID, clientIDFrom(r.Context()), callerUserID, body.Email, body.DisplayName, passwordHash)
 	if errors.Is(err, identity.ErrAlreadyExists) {
 		// Said here rather than in writeDomainError because only this
 		// handler knows the clash was an email — and "that already exists"
@@ -552,6 +552,9 @@ func (d Deps) setUserPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Password string `json:"password"`
+		// RevokeCredentials also ends the person's sessions and revokes
+		// their tokens and personal agents.
+		RevokeCredentials bool `json:"revoke_credentials"`
 	}
 	if err := decodeJSONBody(w, r, &body); err != nil {
 		return
@@ -569,14 +572,15 @@ func (d Deps) setUserPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := d.Installation.SetUserPassword(r.Context(), principalID, callerUserID, targetUserID, hash); err != nil {
+	revoked, err := d.Installation.SetUserPassword(r.Context(), principalID, clientIDFrom(r.Context()),
+		callerUserID, targetUserID, hash, body.RevokeCredentials)
+	if err != nil {
 		writeDomainError(w, r, err)
 		return
 	}
-	// No body: there is nothing to return that the caller does not already
-	// know, and echoing anything about the password would be the one thing
-	// not to do.
-	w.WriteHeader(http.StatusNoContent)
+	// Nothing about the password is echoed; only how many credentials the
+	// reset ended, so the administrator sees that the choice took effect.
+	writeJSON(w, http.StatusOK, map[string]any{"revoked_credentials": revoked})
 }
 
 // hashPasswordForAnother validates and hashes a password an administrator is

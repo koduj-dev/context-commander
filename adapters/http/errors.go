@@ -147,6 +147,8 @@ func writeDomainError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusBadRequest, "invalid_request", identity.ErrAgentName.Error())
 	case errors.Is(err, identity.ErrAgentExists):
 		writeError(w, http.StatusConflict, "conflict", identity.ErrAgentExists.Error())
+	case errors.Is(err, identity.ErrIssuerRevoked):
+		writeError(w, http.StatusUnauthorized, "unauthorized", "the credential making this request has been revoked")
 	case errors.Is(err, identity.ErrAgentNeedsPerson):
 		writeError(w, http.StatusForbidden, "needs_person", identity.ErrAgentNeedsPerson.Error())
 	case errors.Is(err, identity.ErrDeleteNeedsPerson):
@@ -189,6 +191,8 @@ func writeDomainError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusConflict, "conflict", "version conflict: the plan was changed since your expected_version")
 	case errors.Is(err, memories.ErrNeedsPerson):
 		writeError(w, http.StatusForbidden, "needs_person", memories.ErrNeedsPerson.Error())
+	case errors.Is(err, installation.ErrNeedsPerson):
+		writeError(w, http.StatusForbidden, "needs_person", installation.ErrNeedsPerson.Error())
 	case errors.Is(err, memories.ErrAlreadyLinked), errors.Is(err, memories.ErrNotProposed):
 		writeError(w, http.StatusConflict, "conflict", err.Error())
 	case errors.Is(err, memories.ErrConflict):

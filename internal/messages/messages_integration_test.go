@@ -117,8 +117,8 @@ func (f *fixture) join(projectID uuid.UUID, name string, role projects.Role) mem
 			return err
 		}
 		if _, err := tx.Exec(f.ctx,
-			`INSERT INTO client_credentials (id, principal_id, client_type, token_hash)
-			 VALUES ($1, $2, 'claude-code', 'unused'), ($3, $2, 'claude-code', 'unused'), ($4, $2, 'session', 'unused')`,
+			`INSERT INTO client_credentials (id, principal_id, client_type, token_hash, signed_in_with)
+			 VALUES ($1, $2, 'claude-code', 'unused', NULL), ($3, $2, 'claude-code', 'unused', NULL), ($4, $2, 'session', 'unused', 'password')`,
 			m.agentA, m.principalID, m.agentB, m.sessionID); err != nil {
 			return err
 		}

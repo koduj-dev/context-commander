@@ -274,6 +274,13 @@ export type Me = {
   has_password: boolean;
   /** A temporary password an administrator set must be replaced first (docs/adr/0041). */
   must_change_password?: boolean;
+  /** How this browser session began; absent for a token (docs/adr/0046). */
+  signed_in_with?: "password" | "passkey" | "ldap" | "oidc" | "setup" | "token";
+  /**
+   * Whether this session may do what only a person may: approve, accept,
+   * delete. A session from an access token may not.
+   */
+  signed_in_as_person: boolean;
 };
 
 /** What to call a principal on screen, whichever kind it is. */
@@ -1724,10 +1731,10 @@ export const api = {
         ? { email, display_name: displayName, password }
         : { email, display_name: displayName },
     }),
-  setUserPassword: (userID: string, password: string) =>
-    request<void>(`/installation/users/${userID}/password`, {
+  setUserPassword: (userID: string, password: string, revokeCredentials = false) =>
+    request<{ revoked_credentials: number }>(`/installation/users/${userID}/password`, {
       method: "PUT",
-      body: { password },
+      body: { password, revoke_credentials: revokeCredentials },
     }),
   // The raw token comes back here and nowhere else, exactly like /me/tokens.
   issueTokenFor: (principalID: string, clientType: string, expiresInSeconds?: number) =>

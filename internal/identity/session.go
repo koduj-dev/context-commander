@@ -91,6 +91,34 @@ func AuthenticatePassword(ctx context.Context, pool *db.Pool, email, password st
 	return principal, nil
 }
 
+// SignInMethod is how a browser session began (docs/adr/0046).
+type SignInMethod string
+
+const (
+	SignInPassword SignInMethod = "password"
+	SignInPasskey  SignInMethod = "passkey"
+	SignInLDAP     SignInMethod = "ldap"
+	SignInOIDC     SignInMethod = "oidc"
+	// SignInSetup is the first administrator's session from first-run
+	// setup, which chose the password a moment ago.
+	SignInSetup SignInMethod = "setup"
+	// SignInToken is a session exchanged for a person's own access token.
+	// It works like any other session, except that it does not prove a
+	// person: whoever holds the token, an agent included, can make one.
+	SignInToken SignInMethod = "token"
+)
+
+// ProvesPerson reports whether a session begun this way shows that the
+// person themselves signed in, rather than something holding their token.
+// The empty method, a session from before methods were recorded, does not.
+func (m SignInMethod) ProvesPerson() bool {
+	switch m {
+	case SignInPassword, SignInPasskey, SignInLDAP, SignInOIDC, SignInSetup:
+		return true
+	}
+	return false
+}
+
 // IssueSession creates a browser session and returns its token exactly once,
 // to be set as an HttpOnly cookie and never handed to JavaScript
 // (docs/adr/0019).
@@ -99,13 +127,40 @@ func AuthenticatePassword(ctx context.Context, pool *db.Pool, email, password st
 // verified by Authenticate, revoked by RevokeCredentialByID, expired by
 // ClientCredential.Active and rate-limited by the limiter already keyed on
 // credential id. Nothing here re-implements any of those.
-func IssueSession(ctx context.Context, pool *db.Pool, principalID uuid.UUID) (token string, cred ClientCredential, err error) {
+func IssueSession(ctx context.Context, pool *db.Pool, principalID uuid.UUID, method SignInMethod) (token string, cred ClientCredential, err error) {
+	return issueSession(ctx, pool, principalID, method, nil)
+}
+
+// IssueSessionFromToken is IssueSession for a token exchange: the token,
+// issuer, must still be valid when the session is made, so a reset that
+// revokes the token does not leave a session it started a moment before.
+func IssueSessionFromToken(ctx context.Context, pool *db.Pool, principalID uuid.UUID, issuer uuid.UUID) (string, ClientCredential, error) {
+	return issueSession(ctx, pool, principalID, SignInToken, &issuer)
+}
+
+func issueSession(ctx context.Context, pool *db.Pool, principalID uuid.UUID, method SignInMethod, issuer *uuid.UUID) (token string, cred ClientCredential, err error) {
+	if method != SignInToken && !method.ProvesPerson() {
+		return "", ClientCredential{}, fmt.Errorf("identity: issue session: unknown sign-in method %q", method)
+	}
 	expiresAt := time.Now().Add(SessionLifetime)
 	store := NewStore()
 	err = db.WithoutPrincipal(ctx, pool, func(tx pgx.Tx) error {
+		if issuer != nil {
+			if err := requireActiveIssuer(ctx, tx, principalID, issuer); err != nil {
+				return err
+			}
+		}
 		var err error
 		token, cred, err = store.IssueCredential(ctx, tx, principalID, SessionClientType, &expiresAt)
-		return err
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE client_credentials SET signed_in_with = $1 WHERE id = $2`,
+			string(method), cred.ID); err != nil {
+			return fmt.Errorf("identity: record sign-in method: %w", err)
+		}
+		cred.SignedInWith = method
+		return nil
 	})
 	if err != nil {
 		return "", ClientCredential{}, fmt.Errorf("identity: issue session: %w", err)
