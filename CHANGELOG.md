@@ -33,6 +33,10 @@ Every installation of beta.7 or earlier should upgrade.
 - **A session from a token no longer accepts project invitations.** They
   wait for the person's next sign-in with a password, a passkey or single
   sign-on.
+- **react-router 7.18.7** in the interface, for two advisories in the
+  library (prototype pollution in its stream deserializer, and a
+  denial of service in server-side rendering, which the interface does
+  not use).
 
 ### Added
 
