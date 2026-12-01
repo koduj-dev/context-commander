@@ -353,7 +353,14 @@ Only on top of a core loop people actually use:
       findings and gotchas with the git branch, the ticket and who solved
       it, and to search them over MCP and in the interface. This replaces
       the "not memory for AI" stance for this one primitive, by the
-      maintainer's decision. Still open:
+      maintainer's decision. *2026-12-01: memories never disappear, keep
+      every version and record what replaced what and why
+      ([ADR 0045](docs/adr/0045-memories-never-disappear.md)).* Still open:
+      - **Staleness.** Signals that a memory may be out of date (unverified
+        for long, a newer decision on the same ticket, a closed ticket),
+        `memory.confirm`, and a curator agent working through what nobody
+        confirmed. Discussed with the maintainer on 2026-12-01; the
+        supersessions of ADR 0045 are what they would feed.
       - ~~**Semantic search.**~~ Closed 2026-11-13
         ([ADR 0028](docs/adr/0028-semantic-search.md)): pluggable
         embeddings (Ollama by default), vectors encrypted as content by

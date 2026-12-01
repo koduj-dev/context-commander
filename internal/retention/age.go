@@ -48,8 +48,12 @@ func (p *Purger) RunAge(ctx context.Context, rules AgeRules, dryRun bool) (AgeRe
 	}
 
 	if rules.ArchivedMemoryDays > 0 {
+		// A memory in a lineage is kept whatever its age: removing a link
+		// would break the chain of what replaced what for everything on
+		// either side of it (docs/adr/0045). Its kept versions go with it.
 		where := `FROM memories m JOIN projects pr ON pr.id = m.project_id
-		          WHERE m.status IN ('archived', 'superseded') AND m.updated_at < $1 AND NOT pr.legal_hold`
+		          WHERE m.status IN ('archived', 'superseded') AND m.updated_at < $1 AND NOT pr.legal_hold
+		            AND NOT EXISTS (SELECT 1 FROM memory_supersessions s WHERE m.id IN (s.old_memory, s.new_memory))`
 		if err := run(`SELECT count(*) `+where,
 			`DELETE FROM memories WHERE id IN (SELECT m.id `+where+`)`,
 			[]any{cutoff(rules.ArchivedMemoryDays)}, &r.Memories); err != nil {

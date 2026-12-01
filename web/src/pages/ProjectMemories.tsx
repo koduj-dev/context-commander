@@ -9,6 +9,7 @@ import {
   type MemoryChange,
   type MemoryHit,
   type MemoryKind,
+  type MemoryLineage,
   type Person,
   type SearchMode,
 } from "../lib/api";
@@ -571,7 +572,6 @@ function MemoryDetail({
   const memory = useResource(() => api.memory(namespace, slug, id), [namespace, slug, id]);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>();
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [editing, setEditing] = useState(false);
 
   async function run(action: () => Promise<unknown>) {
@@ -645,20 +645,18 @@ function MemoryDetail({
         {m.updated_at !== m.created_at && (
           <Def term={t("memories.field.updated")}>{f.stamp(m.updated_at)}</Def>
         )}
-        {m.superseded_by && (
-          <Def term={t("memories.field.supersededBy")}>
-            <Mono>{m.superseded_by}</Mono>
-          </Def>
-        )}
       </Defs>
       {m.body ? <Markdown source={m.body} /> : <span className="dim">{t("memories.noBody")}</span>}
+      <Lineage id={m.id} people={people} onChanged={onChanged} />
+      <History id={m.id} />
       {semantic && <Related id={m.id} />}
       {failure !== undefined && <ErrorState error={failure} />}
+      {m.status === "superseded" && <Note>{t("memories.supersededNote")}</Note>}
       <Row gap="sm">
         <Btn small disabled={busy} onClick={() => setEditing(true)}>
           {t("memories.editAction")}
         </Btn>
-        {m.status === "active" ? (
+        {m.status === "superseded" ? null : m.status === "active" ? (
           <Btn
             small
             disabled={busy}
@@ -675,27 +673,312 @@ function MemoryDetail({
             {t("memories.reactivate")}
           </Btn>
         )}
-        {confirmDelete ? (
-          <>
+      </Row>
+      {m.status === "active" && (
+        <Supersede
+          memory={m}
+          onDone={() => {
+            memory.reload();
+            onChanged();
+          }}
+        />
+      )}
+    </Stack>
+  );
+}
+
+/**
+ * Replace this memory with a newer one, and say why (docs/adr/0045). The
+ * candidates are the project's other active memories; a decision is offered
+ * only decisions, because only a decision replaces one. Nothing is deleted:
+ * the old memory stays readable, with this reason on its lineage.
+ */
+function Supersede({ memory, onDone }: { memory: Memory; onDone: () => void }) {
+  const t = useT();
+  const { namespace, slug } = useProject();
+  const candidates = useResource(
+    () => api.memories(namespace, slug, memory.kind === "decision" ? { kind: "decision" } : {}),
+    [namespace, slug, memory.id, memory.kind],
+  );
+  const [open, setOpen] = useState(false);
+  const [by, setBy] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>();
+
+  if (!open) {
+    return (
+      <Row gap="sm">
+        <Btn small onClick={() => setOpen(true)}>
+          {t("memories.supersede")}
+        </Btn>
+      </Row>
+    );
+  }
+  const options = (candidates.data?.items ?? []).filter((c) => c.id !== memory.id);
+
+  async function submit() {
+    if (!by || !reason.trim() || busy) return;
+    setBusy(true);
+    setFailure(undefined);
+    try {
+      await api.supersedeMemory(namespace, slug, memory.id, by, reason.trim());
+      setOpen(false);
+      onDone();
+    } catch (err) {
+      setFailure(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title={t("memories.supersede")}>
+      {candidates.loading ? (
+        <Loading />
+      ) : candidates.error ? (
+        <ErrorState error={candidates.error} onRetry={candidates.reload} />
+      ) : options.length === 0 ? (
+        <Note>{t("memories.supersede.none")}</Note>
+      ) : (
+        <Stack gap="sm">
+          {memory.kind === "decision" && <Note>{t("memories.supersede.decisionOnly")}</Note>}
+          <SelectField
+            label={t("memories.supersede.pick")}
+            value={by}
+            onChange={setBy}
+            options={[
+              { value: "", label: t("memories.supersede.pick") },
+              ...options.map((c) => ({ value: c.id, label: c.title })),
+            ]}
+          />
+          <TextArea
+            label={t("memories.supersede.reason")}
+            labelled
+            value={reason}
+            onChange={setReason}
+            rows={3}
+          />
+          {failure !== undefined && <ErrorState error={failure} />}
+          <Row gap="sm">
             <Btn
+              kind="primary"
               small
-              kind="danger"
-              disabled={busy}
-              onClick={() => run(() => api.deleteMemory(namespace, slug, m.id))}
+              disabled={busy || !by || !reason.trim()}
+              onClick={() => void submit()}
             >
-              {t("memories.deleteConfirm")}
+              {t("memories.supersede.submit")}
             </Btn>
-            <Btn small onClick={() => setConfirmDelete(false)}>
+            <Btn small onClick={() => setOpen(false)}>
               {t("common.cancel")}
             </Btn>
-          </>
-        ) : (
-          <Btn small kind="danger" disabled={busy} onClick={() => setConfirmDelete(true)}>
-            {t("memories.delete")}
-          </Btn>
-        )}
-      </Row>
-    </Stack>
+          </Row>
+        </Stack>
+      )}
+    </Panel>
+  );
+}
+
+const LINK_TONE: Record<string, Tone> = { accepted: "ok", proposed: "warn", rejected: "neutral" };
+
+/**
+ * What this memory replaced and what replaced it, with reasons, both ways
+ * (docs/adr/0045). A proposal an agent made to replace a decision waits
+ * here for a person to accept or reject it.
+ */
+function Lineage({
+  id,
+  people,
+  onChanged,
+}: {
+  id: string;
+  people: Record<string, Person>;
+  onChanged: () => void;
+}) {
+  const t = useT();
+  const f = useFormat();
+  const { namespace, slug } = useProject();
+  const lineage = useResource(() => api.memoryLineage(namespace, slug, id), [namespace, slug, id]);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>();
+
+  if (lineage.loading) return null;
+  if (lineage.error || !lineage.data)
+    return <ErrorState error={lineage.error} onRetry={lineage.reload} />;
+  const l: MemoryLineage = lineage.data;
+  if (l.links.length === 0) return null;
+  const titles = new Map(l.memories.map((m) => [m.id, m.title]));
+  const who = { ...people, ...l.people };
+
+  async function decide(supersessionID: string, accept: boolean) {
+    setBusy(true);
+    setFailure(undefined);
+    try {
+      await api.decideSupersession(namespace, slug, supersessionID, accept);
+      lineage.reload();
+      onChanged();
+    } catch (err) {
+      setFailure(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title={t("memories.lineage.title")} tight>
+      <DataTable
+        columns={[
+          { key: "link", label: t("memories.lineage.column.link") },
+          { key: "status" },
+          { key: "actions", align: "r" },
+        ]}
+      >
+        {l.links.map((link) => {
+          const by = link.created_by
+            ? actorName(
+                t,
+                personName(who, link.created_by, t("plans.nobody")),
+                link.created_by_agent,
+              )
+            : undefined;
+          return (
+            <tr key={link.id}>
+              <td>
+                <Cell
+                  primary={t("memories.lineage.link", {
+                    old: titles.get(link.old) ?? link.old,
+                    new: titles.get(link.new) ?? link.new,
+                  })}
+                  secondary={
+                    <>
+                      <span>{link.reason || t("memories.lineage.noReason")}</span>{" "}
+                      <span className="dim">
+                        {[by, f.stamp(link.created_at)].filter(Boolean).join(" · ")}
+                      </span>
+                      {link.decided_by && link.status !== "proposed" && (
+                        <div className="dim">
+                          {link.note
+                            ? t("memories.lineage.decidedNote", {
+                                who: personName(who, link.decided_by, t("plans.nobody")),
+                                note: link.note,
+                              })
+                            : t("memories.lineage.decided", {
+                                who: personName(who, link.decided_by, t("plans.nobody")),
+                              })}
+                        </div>
+                      )}
+                    </>
+                  }
+                />
+              </td>
+              <td>
+                <Badge tone={LINK_TONE[link.status] ?? "neutral"}>
+                  {t(`memories.lineage.status.${link.status}`)}
+                </Badge>
+              </td>
+              <td className="r">
+                {link.status === "proposed" && (
+                  <Row gap="sm">
+                    <Btn
+                      small
+                      kind="primary"
+                      disabled={busy}
+                      onClick={() => void decide(link.id, true)}
+                    >
+                      {t("memories.lineage.accept")}
+                    </Btn>
+                    <Btn small disabled={busy} onClick={() => void decide(link.id, false)}>
+                      {t("memories.lineage.reject")}
+                    </Btn>
+                  </Row>
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      </DataTable>
+      {(l.truncated || failure !== undefined) && (
+        <div className="body">
+          {l.truncated && <span className="dim">{t("memories.lineage.truncated")}</span>}
+          {failure !== undefined && <ErrorState error={failure} />}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+/**
+ * Every earlier version of a memory: edits never overwrite its past
+ * (docs/adr/0045). Shown only once there is more than one version.
+ */
+function History({ id }: { id: string }) {
+  const t = useT();
+  const f = useFormat();
+  const { namespace, slug } = useProject();
+  const versions = useResource(
+    () => api.memoryVersions(namespace, slug, id),
+    [namespace, slug, id],
+  );
+  const [shown, setShown] = useState<number>();
+
+  if (versions.loading) return null;
+  if (versions.error || !versions.data)
+    return <ErrorState error={versions.error} onRetry={versions.reload} />;
+  const { items, people } = versions.data;
+  if (items.length < 2) return null;
+  const open = items.find((v) => v.version === shown);
+
+  return (
+    <Panel title={t("memories.history.title")} tight>
+      <DataTable
+        columns={[
+          { key: "version", label: t("memories.history.column.version") },
+          { key: "by", label: t("memories.field.author") },
+          { key: "when", label: t("memories.history.column.when"), align: "r" },
+          { key: "actions", align: "r" },
+        ]}
+      >
+        {items.map((v) => (
+          <tr key={v.version}>
+            <td>
+              <Cell
+                primary={v.title}
+                secondary={
+                  <>
+                    <Mono dim>{t("memories.history.version", { n: v.version })}</Mono>{" "}
+                    {v.current && <Badge tone="active">{t("memories.history.current")}</Badge>}
+                  </>
+                }
+              />
+            </td>
+            <td>
+              {actorName(
+                t,
+                personName(people, v.written_by, t("plans.nobody")),
+                v.written_by_agent,
+              )}
+            </td>
+            <td className="r">
+              <span className="dim">{f.stamp(v.written_at)}</span>
+            </td>
+            <td className="r">
+              <Btn small onClick={() => setShown(shown === v.version ? undefined : v.version)}>
+                {shown === v.version ? t("memories.history.hide") : t("memories.history.show")}
+              </Btn>
+            </td>
+          </tr>
+        ))}
+      </DataTable>
+      {open && (
+        <div className="body">
+          {open.body ? (
+            <Markdown source={open.body} />
+          ) : (
+            <span className="dim">{t("memories.noBody")}</span>
+          )}
+        </div>
+      )}
+    </Panel>
   );
 }
 

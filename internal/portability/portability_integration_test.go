@@ -181,8 +181,25 @@ func TestExportThenImportIntoAnotherInstallation(t *testing.T) {
 	ck(t, err)
 	repl, err := src.memories.Create(ctx, alice, nil, p, memories.NewMemory{Kind: "decision", Title: "Vectors stay encrypted", Body: "why"})
 	ck(t, err)
-	if _, err := src.memories.Supersede(ctx, alice, p, old.ID, repl.ID); err != nil {
+	// alice, in the interface, replaces the decision; bob then corrects the
+	// replacement twice, and an agent proposes replacing it again.
+	aliceSession := uuid.New()
+	src.exec(`INSERT INTO client_credentials (id, principal_id, client_type, token_hash) VALUES ($1, $2, 'session', 'unused')`, aliceSession, alice)
+	if _, err := src.memories.Supersede(ctx, alice, &aliceSession, p, old.ID, repl.ID, "plaintext vectors leak content"); err != nil {
 		t.Fatal(err)
+	}
+	// A decision's words change only in the interface, so bob edits there.
+	bobSession := uuid.New()
+	src.exec(`INSERT INTO client_credentials (id, principal_id, client_type, token_hash) VALUES ($1, $2, 'session', 'unused')`, bobSession, bob)
+	for i, title := range []string{"Vectors stay encrypted at rest", "Vectors stay encrypted"} {
+		if _, err := src.memories.Update(ctx, bob, &bobSession, p, repl.ID, memories.Update{ExpectedVersion: i + 1, Title: &title}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	next, err := src.memories.Create(ctx, bob, nil, p, memories.NewMemory{Kind: "decision", Title: "Use an approximate index"})
+	ck(t, err)
+	if sp, err := src.memories.Supersede(ctx, bob, nil, p, repl.ID, next.ID, "too slow past 100k memories"); err != nil || sp.Status != memories.SupersessionProposed {
+		t.Fatalf("an agent replacing a decision: %+v, %v", sp, err)
 	}
 	idea, err := src.ideas.Create(ctx, bob, nil, p, ideas.NewIdea{Title: "Stream the export"})
 	ck(t, err)
@@ -211,7 +228,7 @@ func TestExportThenImportIntoAnotherInstallation(t *testing.T) {
 	var archive bytes.Buffer
 	manifest, err := src.appPort.Export(ctx, alice, p, &archive)
 	ck(t, err)
-	if !manifest.Complete || manifest.Counts["artifacts"] != 1 || manifest.Counts["memories"] != 2 {
+	if !manifest.Complete || manifest.Counts["artifacts"] != 1 || manifest.Counts["memories"] != 3 {
 		t.Fatalf("manifest %+v", manifest)
 	}
 	if _, err := src.appPort.Export(ctx, bob, p, io.Discard); !errors.Is(err, portability.ErrForbidden) {
@@ -279,6 +296,30 @@ func TestExportThenImportIntoAnotherInstallation(t *testing.T) {
 	if oldHere.SupersededBy == nil || *oldHere.SupersededBy != replHere.ID || oldHere.CreatedBy != bobHere ||
 		oldHere.PlanID == nil || *oldHere.PlanID != list[0].ID {
 		t.Errorf("memories %+v", byTitle)
+	}
+	// Its past survives the move: three versions, each under the target's
+	// key, the edits still bob's (docs/adr/0045).
+	if replHere.Version != 3 || replHere.Status != memories.StatusActive {
+		t.Errorf("replacement after import: %+v", replHere)
+	}
+	hist, err := dst.memories.History(ctx, carol, target, replHere.ID)
+	ck(t, err)
+	if len(hist) != 3 || hist[0].Title != "Vectors stay encrypted" || !hist[0].Current ||
+		hist[1].Title != "Vectors stay encrypted at rest" || hist[2].Title != "Vectors stay encrypted" || hist[2].Body != "why" ||
+		hist[0].WrittenBy == nil || *hist[0].WrittenBy != bobHere || hist[1].WrittenBy == nil || *hist[1].WrittenBy != bobHere {
+		t.Errorf("history after import: %+v", hist)
+	}
+	// And so does its lineage: the accepted replacement with its reason, and
+	// the agent's proposal still waiting for a person.
+	lin, err := dst.memories.Lineage(ctx, carol, target, oldHere.ID)
+	ck(t, err)
+	got := map[string]string{}
+	for _, l := range lin.Links {
+		got[l.Status] = l.Reason
+	}
+	if len(lin.Links) != 2 || len(lin.Memories) != 3 || got[memories.SupersessionAccepted] != "plaintext vectors leak content" ||
+		got[memories.SupersessionProposed] != "too slow past 100k memories" {
+		t.Errorf("lineage after import: %+v", lin)
 	}
 
 	ideaList, err := dst.ideas.List(ctx, carol, target, nil, paging.Options{})

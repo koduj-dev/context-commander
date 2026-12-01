@@ -18,6 +18,7 @@ import (
 	"github.com/koduj-dev/context-commander/internal/auth"
 	"github.com/koduj-dev/context-commander/internal/crypto"
 	"github.com/koduj-dev/context-commander/internal/db"
+	"github.com/koduj-dev/context-commander/internal/identity"
 	"github.com/koduj-dev/context-commander/internal/paging"
 	"github.com/koduj-dev/context-commander/internal/quota"
 )
@@ -333,8 +334,8 @@ func (s *Service) Create(ctx context.Context, principalID uuid.UUID, clientID *u
 		if err := tx.QueryRow(ctx,
 			`INSERT INTO memories (id, project_id, kind, status, version, branch, ticket_key, ticket_url, tags,
 			   assignee_principal, plan_id, plan_item_id, ciphertext, nonce, wrapped_dek, project_key_version,
-			   created_by_principal, created_by_client)
-			 VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+			   created_by_principal, created_by_client, version_written_at)
+			 VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, now())
 			 RETURNING created_at, updated_at`,
 			m.ID, projectID, m.Kind, m.Status, nullable(m.Branch), nullable(m.TicketKey), nullable(m.TicketURL), m.Tags,
 			m.Assignee, m.PlanID, m.PlanItemID, e.ciphertext, e.nonce, e.wrappedDEK, e.keyVersion, principalID, clientID,
@@ -371,9 +372,9 @@ func (s *Service) Get(ctx context.Context, principalID, projectID, id uuid.UUID)
 
 // Update edits a memory's text or metadata against the version the caller
 // read. Not audited and no outbox event, like a plan's text edit: an edit is
-// not a security event, and the row's version and updated_at already say
-// that it happened. No history of the text is kept (docs/adr/0025).
-func (s *Service) Update(ctx context.Context, principalID, projectID, id uuid.UUID, u Update) (Memory, error) {
+// not a security event. The version it replaces is kept, as stored, in
+// memory_versions, with who wrote it (docs/adr/0045).
+func (s *Service) Update(ctx context.Context, principalID uuid.UUID, clientID *uuid.UUID, projectID, id uuid.UUID, u Update) (Memory, error) {
 	if err := s.checkCapability(ctx, principalID, projectID, auth.CapPlanWrite); err != nil {
 		return Memory{}, err
 	}
@@ -385,6 +386,19 @@ func (s *Service) Update(ctx context.Context, principalID, projectID, id uuid.UU
 		}
 		if u.ExpectedVersion != m.Version {
 			return ErrConflict
+		}
+		// A decision's words are the team's: a token — an agent, a personal
+		// agent included — may correct its labels, but changing what it says
+		// or that it is a decision takes a person in the interface. An agent
+		// proposes a new decision with Supersede instead (docs/adr/0045).
+		if m.Kind == KindDecision && changesDecision(m, u) {
+			person, err := identity.IsBrowserSession(ctx, tx, principalID, clientID)
+			if err != nil {
+				return err
+			}
+			if !person {
+				return ErrNeedsPerson
+			}
 		}
 		set := func(dst *string, src *string) {
 			if src != nil {
@@ -411,6 +425,21 @@ func (s *Service) Update(ctx context.Context, principalID, projectID, id uuid.UU
 				return err
 			}
 		}
+		// The version being replaced is kept exactly as stored — its
+		// ciphertext is still sealed under its own version — before the
+		// row is rewritten.
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO memory_versions (project_id, memory_id, version, kind, branch, ticket_key, ticket_url, tags,
+			   assignee_principal, ciphertext, nonce, wrapped_dek, project_key_version,
+			   written_by_principal, written_by_client, written_at)
+			 SELECT project_id, id, version, kind, branch, ticket_key, ticket_url, tags,
+			   assignee_principal, ciphertext, nonce, wrapped_dek, project_key_version,
+			   COALESCE(updated_by_principal, created_by_principal),
+			   CASE WHEN updated_by_principal IS NULL THEN created_by_client ELSE updated_by_client END,
+			   COALESCE(version_written_at, CASE WHEN version = 1 THEN created_at ELSE updated_at END)
+			 FROM memories WHERE id = $1`, m.ID); err != nil {
+			return fmt.Errorf("keep version %d: %w", m.Version, err)
+		}
 		// Every edit re-seals, even one that touches only metadata: the
 		// version is the ciphertext's AAD, so it cannot move without it.
 		m.Version++
@@ -420,10 +449,11 @@ func (s *Service) Update(ctx context.Context, principalID, projectID, id uuid.UU
 		}
 		return tx.QueryRow(ctx,
 			`UPDATE memories SET kind = $2, version = $3, branch = $4, ticket_key = $5, ticket_url = $6, tags = $7,
-			   assignee_principal = $8, ciphertext = $9, nonce = $10, wrapped_dek = $11, project_key_version = $12, updated_at = now()
+			   assignee_principal = $8, ciphertext = $9, nonce = $10, wrapped_dek = $11, project_key_version = $12, updated_at = now(),
+			   updated_by_principal = $13, updated_by_client = $14, version_written_at = now()
 			 WHERE id = $1 RETURNING updated_at`,
 			m.ID, m.Kind, m.Version, nullable(m.Branch), nullable(m.TicketKey), nullable(m.TicketURL), m.Tags,
-			m.Assignee, e.ciphertext, e.nonce, e.wrappedDEK, e.keyVersion,
+			m.Assignee, e.ciphertext, e.nonce, e.wrappedDEK, e.keyVersion, principalID, clientID,
 		).Scan(&m.UpdatedAt)
 	})
 	if err != nil {
@@ -433,10 +463,19 @@ func (s *Service) Update(ctx context.Context, principalID, projectID, id uuid.UU
 	return m, nil
 }
 
+// changesDecision reports whether u rewrites a decision's title, body or
+// kind, as opposed to its labels.
+func changesDecision(m Memory, u Update) bool {
+	return (u.Title != nil && *u.Title != m.Title) || (u.Body != nil && *u.Body != m.Body) ||
+		(u.Kind != nil && *u.Kind != m.Kind)
+}
+
 // SetStatus archives or reactivates a memory. Superseding goes through
-// Supersede, which names the replacement. No version is needed, like a
-// plan's status: it rewrites no text, and setting a status twice is the
-// same as setting it once.
+// Supersede, which names the replacement and says why. A superseded memory
+// is never set active again: that would cut it out of its lineage without
+// a trace. If the replacement was wrong, a newer memory supersedes the
+// replacement and says so (docs/adr/0045). No version is needed, like a
+// plan's status: it rewrites no text.
 func (s *Service) SetStatus(ctx context.Context, principalID, projectID, id uuid.UUID, status string) (Memory, error) {
 	if err := s.checkCapability(ctx, principalID, projectID, auth.CapPlanWrite); err != nil {
 		return Memory{}, err
@@ -444,74 +483,25 @@ func (s *Service) SetStatus(ctx context.Context, principalID, projectID, id uuid
 	if status != StatusActive && status != StatusArchived {
 		return Memory{}, invalid("status %q is not active or archived; supersede a memory by naming its replacement", status)
 	}
-	return s.setStatus(ctx, principalID, projectID, id, status, nil)
-}
-
-// Supersede marks a memory as replaced by another one in the same project.
-// The old memory stays readable — "we used to think X" is worth keeping —
-// but drops out of the default list, search and bootstrap.
-func (s *Service) Supersede(ctx context.Context, principalID, projectID, id, by uuid.UUID) (Memory, error) {
-	if err := s.checkCapability(ctx, principalID, projectID, auth.CapPlanWrite); err != nil {
-		return Memory{}, err
-	}
-	if id == by {
-		return Memory{}, invalid("a memory cannot supersede itself")
-	}
-	return s.setStatus(ctx, principalID, projectID, id, StatusSuperseded, &by)
-}
-
-func (s *Service) setStatus(ctx context.Context, principalID, projectID, id uuid.UUID, status string, by *uuid.UUID) (Memory, error) {
 	var m Memory
 	err := db.WithPrincipal(ctx, s.pool, db.Principal{ID: principalID}, func(tx pgx.Tx) error {
-		if by != nil {
-			var ok bool
-			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM memories WHERE id = $1 AND project_id = $2)`, *by, projectID).Scan(&ok); err != nil {
-				return err
-			}
-			if !ok {
-				return invalid("memory %s is not in this project", *by)
-			}
-		}
 		var err error
 		if m, err = s.load(ctx, tx, projectID, id, true); err != nil {
 			return err
 		}
-		m.Status, m.SupersededBy = status, by
+		if m.Status == StatusSuperseded {
+			return invalid("a superseded memory stays superseded; if its replacement is wrong, supersede the replacement with a newer memory and say why")
+		}
+		m.Status = status
 		return tx.QueryRow(ctx,
-			`UPDATE memories SET status = $2, superseded_by = $3, updated_at = now() WHERE id = $1 RETURNING updated_at`,
-			m.ID, m.Status, m.SupersededBy,
+			`UPDATE memories SET status = $2, updated_at = now() WHERE id = $1 RETURNING updated_at`,
+			m.ID, m.Status,
 		).Scan(&m.UpdatedAt)
 	})
 	if err != nil {
 		return Memory{}, fmt.Errorf("memories: set status: %w", err)
 	}
 	return m, nil
-}
-
-// Delete removes a memory outright, as plans are deleted: the row and its
-// ciphertext go, the bytes return to the quota, and a memory it superseded
-// keeps pointing at nothing (ON DELETE SET NULL). Archive is the soft way.
-func (s *Service) Delete(ctx context.Context, principalID uuid.UUID, clientID *uuid.UUID, projectID, id uuid.UUID) error {
-	if err := s.checkCapability(ctx, principalID, projectID, auth.CapPlanWrite); err != nil {
-		return err
-	}
-	err := db.WithPrincipal(ctx, s.pool, db.Principal{ID: principalID}, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `DELETE FROM memories WHERE id = $1 AND project_id = $2`, id, projectID)
-		if err != nil {
-			return err
-		}
-		if tag.RowsAffected() == 0 {
-			return ErrNotFound
-		}
-		return audit.Write(ctx, tx, audit.Entry{
-			ProjectID: &projectID, PrincipalID: &principalID, ClientID: clientID,
-			Action: "memory.delete", ResourceType: "memory", ResourceID: &id, Result: audit.ResultAllow,
-		})
-	})
-	if err != nil {
-		return fmt.Errorf("memories: delete: %w", err)
-	}
-	return nil
 }
 
 // ---------------------------------------------------------------- reads

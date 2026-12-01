@@ -30,11 +30,13 @@ const (
 	filePeople    = "people.json"
 	fileArtifacts = "artifacts.json"
 	fileMemories  = "memories.json"
-	filePlans     = "plans.json"
-	fileIdeas     = "ideas.json"
-	fileHandoffs  = "handoffs.json"
-	fileHistory   = "history.json"
-	blobDir       = "blobs/"
+	// fileLineage is optional: archives from before docs/adr/0045 have none.
+	fileLineage  = "memory_lineage.json"
+	filePlans    = "plans.json"
+	fileIdeas    = "ideas.json"
+	fileHandoffs = "handoffs.json"
+	fileHistory  = "history.json"
+	blobDir      = "blobs/"
 )
 
 // Excluded is what an archive never carries, stated in its manifest so a
@@ -101,6 +103,42 @@ type Memory struct {
 	CreatedBy    string    `json:"created_by"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
+	// Version is the current version's number, and Versions the earlier
+	// ones, oldest first (docs/adr/0045). Both are absent in older archives.
+	Version  int             `json:"version,omitempty"`
+	Versions []MemoryVersion `json:"versions,omitempty"`
+	// Who wrote the current version, and when; absent in older archives.
+	WrittenBy string     `json:"written_by,omitempty"`
+	WrittenAt *time.Time `json:"written_at,omitempty"`
+}
+
+// MemoryVersion is one earlier version of a memory.
+type MemoryVersion struct {
+	Version   int       `json:"version"`
+	Kind      string    `json:"kind"`
+	Title     string    `json:"title"`
+	Body      string    `json:"body,omitempty"`
+	Branch    string    `json:"branch,omitempty"`
+	TicketKey string    `json:"ticket_key,omitempty"`
+	TicketURL string    `json:"ticket_url,omitempty"`
+	Tags      []string  `json:"tags,omitempty"`
+	Assignee  string    `json:"assignee,omitempty"`
+	WrittenBy string    `json:"written_by,omitempty"`
+	WrittenAt time.Time `json:"written_at"`
+}
+
+// Supersession is one "old is replaced by new, because …" (docs/adr/0045).
+type Supersession struct {
+	ID        string     `json:"id"`
+	Old       string     `json:"old"`
+	New       string     `json:"new"`
+	Status    string     `json:"status"`
+	Reason    string     `json:"reason,omitempty"`
+	CreatedBy string     `json:"created_by,omitempty"`
+	CreatedAt time.Time  `json:"created_at"`
+	DecidedBy string     `json:"decided_by,omitempty"`
+	DecidedAt *time.Time `json:"decided_at,omitempty"`
+	Note      string     `json:"note,omitempty"`
 }
 
 type Plans struct {

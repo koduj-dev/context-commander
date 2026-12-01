@@ -345,11 +345,17 @@ func NewHandler(deps Deps) http.Handler {
 					r.Post("/", deps.createMemory)
 					r.Get("/search", deps.searchMemories)
 					r.Get("/facets", deps.getMemoryFacets)
+					// Static before "/{memoryID}". Memories are never deleted:
+					// archive or supersede them (docs/adr/0045).
+					r.Post("/supersessions/{supersessionID}/accept", deps.decideSupersession(true))
+					r.Post("/supersessions/{supersessionID}/reject", deps.decideSupersession(false))
 					r.Get("/{memoryID}", deps.getMemory)
 					r.Get("/{memoryID}/related", deps.relatedMemories)
+					r.Get("/{memoryID}/lineage", deps.memoryLineage)
+					r.Get("/{memoryID}/versions", deps.memoryVersions)
 					r.Patch("/{memoryID}", deps.updateMemory)
 					r.Post("/{memoryID}/status", deps.setMemoryStatus)
-					r.Delete("/{memoryID}", deps.deleteMemory)
+					r.Post("/{memoryID}/supersede", deps.supersedeMemory)
 				})
 				// The idea stack (docs/adr/0026). "claim-next" is static and
 				// registered before "/{ideaID}" for the same reason as above.

@@ -183,6 +183,10 @@ func writeDomainError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusBadRequest, "invalid_request", signin.ErrUnknownOrganization.Error())
 	case errors.Is(err, plans.ErrConflict):
 		writeError(w, http.StatusConflict, "conflict", "version conflict: the plan was changed since your expected_version")
+	case errors.Is(err, memories.ErrNeedsPerson):
+		writeError(w, http.StatusForbidden, "needs_person", memories.ErrNeedsPerson.Error())
+	case errors.Is(err, memories.ErrAlreadyLinked), errors.Is(err, memories.ErrNotProposed):
+		writeError(w, http.StatusConflict, "conflict", err.Error())
 	case errors.Is(err, memories.ErrConflict):
 		writeError(w, http.StatusConflict, "conflict", "version conflict: the memory was changed since your expected_version")
 	case errors.Is(err, plans.ErrInvalid), errors.Is(err, plans.ErrNoClient), errors.Is(err, memories.ErrInvalid):

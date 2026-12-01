@@ -78,6 +78,9 @@ secret.
 The same rules as plans:
 
 - **No history of the text.** An edit rewrites the blob and bumps `version`.
+  *Superseded 2026-12-01 by [ADR 0045](0045-memories-never-disappear.md):
+  every edit keeps the version it replaces, nothing deletes a memory, and a
+  replacement records its reason.*
 - **An edit needs the version the writer read** (`expected_version`). That
   covers metadata too: an edit is one memory, and a writer working from a
   stale read should be told. A metadata-only edit re-seals the blob anyway,

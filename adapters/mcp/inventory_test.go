@@ -72,6 +72,9 @@ var expectedTools = []string{
 	"me",
 	"memory.create",
 	"memory.get",
+	// Every version, and what replaced what and why (docs/adr/0045).
+	"memory.history",
+	"memory.lineage",
 	"memory.list",
 	"memory.related",
 	"memory.search",

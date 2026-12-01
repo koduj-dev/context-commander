@@ -260,11 +260,18 @@ func (b *bench) count(sql string, args ...any) int {
 }
 
 // Age rules remove only what they name and only what is old enough: never
-// an active memory, never a recent record, never anything in a held
-// project; with no rules, nothing at all.
+// an active memory, never a memory in a lineage, never a recent record,
+// never anything in a held project; with no rules, nothing at all. A
+// removed memory takes its kept versions with it.
 func TestRunAge(t *testing.T) {
 	b := newBench(t)
 	p, held := b.project("aged"), b.project("held")
+	// An edited memory, which keeps its first version (docs/adr/0045).
+	edited, err := b.memories.Create(b.ctx, b.alice, nil, p, memories.NewMemory{Title: "edited"})
+	ck(t, err)
+	retitled := "edited again"
+	_, err = b.memories.Update(b.ctx, b.alice, nil, p, edited.ID, memories.Update{ExpectedVersion: 1, Title: &retitled})
+	ck(t, err)
 	for _, id := range []uuid.UUID{p, held} {
 		b.exec(`UPDATE memories SET status = 'archived', updated_at = now() - interval '400 days' WHERE project_id = $1`, id)
 		_, err := b.memories.Create(b.ctx, b.alice, nil, id, memories.NewMemory{Title: "fresh"})
@@ -276,7 +283,19 @@ func TestRunAge(t *testing.T) {
 	b.exec(`UPDATE projects SET legal_hold = true WHERE id = $1`, held)
 	// An old active memory stays whatever its age.
 	b.exec(`UPDATE memories SET updated_at = now() - interval '400 days' WHERE project_id = $1 AND status = 'active'`, p)
-	auditBefore := b.count(`SELECT count(*) FROM audit_log WHERE project_id = $1`, p)
+	// So does an old superseded one, because it is a link in a lineage, and
+	// the memory that replaced it.
+	was, err := b.memories.Create(b.ctx, b.alice, nil, p, memories.NewMemory{Title: "was"})
+	ck(t, err)
+	is, err := b.memories.Create(b.ctx, b.alice, nil, p, memories.NewMemory{Title: "is"})
+	ck(t, err)
+	_, err = b.memories.Supersede(b.ctx, b.alice, nil, p, was.ID, is.ID, "learned better")
+	ck(t, err)
+	b.exec(`UPDATE memories SET updated_at = now() - interval '400 days' WHERE id IN ($1, $2)`, was.ID, is.ID)
+	if n := b.count(`SELECT count(*) FROM memory_versions WHERE project_id = $1`, p); n != 1 {
+		t.Fatalf("%d kept versions before the purge, want 1", n)
+	}
+	auditBefore := b.count(`SELECT count(*) FROM audit_log WHERE project_id = $1 AND ts < now() - interval '365 days'`, p)
 
 	purger := retention.NewPurger(b.owner, b.store)
 	none, err := purger.RunAge(b.ctx, retention.AgeRules{}, false)
@@ -287,7 +306,7 @@ func TestRunAge(t *testing.T) {
 	rules := retention.AgeRules{ArchivedMemoryDays: 365, HistoryDays: 365, AuditDays: 365}
 	dry, err := purger.RunAge(b.ctx, rules, true)
 	ck(t, err)
-	if dry.Memories != 1 || dry.Conversations != 1 || dry.AuditRows != int64(auditBefore) {
+	if dry.Memories != 2 || dry.Conversations != 1 || dry.AuditRows != int64(auditBefore) {
 		t.Fatalf("dry run %+v (audit rows %d)", dry, auditBefore)
 	}
 	r, err := purger.RunAge(b.ctx, rules, false)
@@ -295,8 +314,14 @@ func TestRunAge(t *testing.T) {
 	if r != dry {
 		t.Errorf("removed %+v, dry run said %+v", r, dry)
 	}
-	if n := b.count(`SELECT count(*) FROM memories WHERE project_id = $1`, p); n != 1 {
-		t.Errorf("%d memories left, want the active one", n)
+	if n := b.count(`SELECT count(*) FROM memories WHERE project_id = $1`, p); n != 3 {
+		t.Errorf("%d memories left, want the active one and the two in a lineage", n)
+	}
+	if n := b.count(`SELECT count(*) FROM memories WHERE id IN ($1, $2)`, was.ID, is.ID); n != 2 {
+		t.Errorf("a memory in a lineage was purged")
+	}
+	if n := b.count(`SELECT count(*) FROM memory_versions WHERE project_id = $1`, p); n != 0 {
+		t.Errorf("%d kept versions outlived their memory", n)
 	}
 	if n := b.count(`SELECT count(*) FROM conversations WHERE project_id = $1`, p); n != 0 {
 		t.Errorf("%d conversations left", n)

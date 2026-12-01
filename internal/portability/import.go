@@ -354,14 +354,59 @@ func (im *importer) memories() (int, error) {
 			return 0, fmt.Errorf("memory %q: %w", m.Title, err)
 		}
 		im.ids[m.ID] = created.ID
+		older := make([]memories.VersionSnapshot, 0, len(m.Versions))
+		for _, v := range m.Versions {
+			older = append(older, memories.VersionSnapshot{Version: v.Version, Kind: v.Kind, Title: v.Title, Body: v.Body,
+				Branch: v.Branch, TicketKey: v.TicketKey, TicketURL: v.TicketURL, Tags: v.Tags,
+				Assignee: im.whoOpt(v.Assignee), WrittenBy: im.whoOpt(v.WrittenBy), WrittenAt: v.WrittenAt})
+		}
+		if err := im.s.memories.RestoreHistory(im.ctx, im.owner, im.project, created.ID, m.Version, older); err != nil {
+			return 0, fmt.Errorf("memory %q history: %w", m.Title, err)
+		}
 		im.fix(`UPDATE memories SET status = $1, created_by_principal = $2, created_at = $3, updated_at = $4 WHERE id = $5`,
 			m.Status, im.who(m.CreatedBy), m.CreatedAt, m.UpdatedAt, created.ID)
+		// Who wrote the current version: the author for a first version,
+		// otherwise whoever last edited it.
+		if m.WrittenAt != nil {
+			var editor *uuid.UUID
+			if m.Version > 1 {
+				editor = im.whoOpt(m.WrittenBy)
+			}
+			im.fix(`UPDATE memories SET updated_by_principal = $1, version_written_at = $2 WHERE id = $3`, editor, *m.WrittenAt, created.ID)
+		}
 	}
 	// Superseded-by points forward as often as back, so it is rewritten once
 	// every memory has its new id.
 	for _, m := range list {
 		if by := im.ref(m.SupersededBy); by != nil {
 			im.fix(`UPDATE memories SET superseded_by = $1 WHERE id = $2`, *by, im.ids[m.ID])
+		}
+	}
+	// The lineage, when the archive has one (docs/adr/0045). An older
+	// archive has only superseded_by; carry those over without a reason,
+	// as the migration did.
+	var lineage []Supersession
+	if _, ok := im.files[fileLineage]; ok {
+		if err := im.files.decode(fileLineage, &lineage); err != nil {
+			return 0, err
+		}
+	} else {
+		for _, m := range list {
+			if m.SupersededBy != "" {
+				lineage = append(lineage, Supersession{Old: m.ID, New: m.SupersededBy, Status: memories.SupersessionAccepted, CreatedAt: m.UpdatedAt})
+			}
+		}
+	}
+	for _, l := range lineage {
+		oldID, newID := im.ref(l.Old), im.ref(l.New)
+		if oldID == nil || newID == nil {
+			return 0, fmt.Errorf("%w: a supersession names a memory the archive does not have", ErrBadArchive)
+		}
+		if err := im.s.memories.RestoreSupersession(im.ctx, im.owner, im.project, memories.Supersession{
+			Old: *oldID, New: *newID, Status: l.Status, Reason: l.Reason, Note: l.Note,
+			CreatedBy: im.whoOpt(l.CreatedBy), CreatedAt: l.CreatedAt, DecidedBy: im.whoOpt(l.DecidedBy), DecidedAt: l.DecidedAt,
+		}); err != nil {
+			return 0, fmt.Errorf("supersession: %w", err)
 		}
 	}
 	return len(list), nil
