@@ -352,7 +352,7 @@ func (d Deps) setMemoryStatus(w http.ResponseWriter, r *http.Request) {
 			"supersede with POST .../memories/{id}/supersede {\"by\": ..., \"reason\": ...}: a replacement needs a reason")
 		return
 	}
-	m, err := d.Memories.SetStatus(r.Context(), principalIDFrom(r.Context()), projectFrom(r.Context()).ID, id, req.Status)
+	m, err := d.Memories.SetStatus(r.Context(), principalIDFrom(r.Context()), clientIDFrom(r.Context()), projectFrom(r.Context()).ID, id, req.Status)
 	if err != nil {
 		writeDomainError(w, r, err)
 		return

@@ -476,7 +476,11 @@ func changesDecision(m Memory, u Update) bool {
 // a trace. If the replacement was wrong, a newer memory supersedes the
 // replacement and says so (docs/adr/0045). No version is needed, like a
 // plan's status: it rewrites no text.
-func (s *Service) SetStatus(ctx context.Context, principalID, projectID, id uuid.UUID, status string) (Memory, error) {
+//
+// A decision is the team's: archiving one takes it out of force, and
+// bringing one back puts it in force, so through a token — an agent, a
+// personal agent included — either takes a person in the interface.
+func (s *Service) SetStatus(ctx context.Context, principalID uuid.UUID, clientID *uuid.UUID, projectID, id uuid.UUID, status string) (Memory, error) {
 	if err := s.checkCapability(ctx, principalID, projectID, auth.CapPlanWrite); err != nil {
 		return Memory{}, err
 	}
@@ -491,6 +495,15 @@ func (s *Service) SetStatus(ctx context.Context, principalID, projectID, id uuid
 		}
 		if m.Status == StatusSuperseded {
 			return invalid("a superseded memory stays superseded; if its replacement is wrong, supersede the replacement with a newer memory and say why")
+		}
+		if m.Kind == KindDecision && m.Status != status {
+			person, err := identity.IsBrowserSession(ctx, tx, principalID, clientID)
+			if err != nil {
+				return err
+			}
+			if !person {
+				return ErrNeedsPerson
+			}
 		}
 		m.Status = status
 		return tx.QueryRow(ctx,

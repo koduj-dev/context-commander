@@ -67,7 +67,7 @@ func TestEditsKeepEveryVersion(t *testing.T) {
 		t.Errorf("versions out of order: %v %v %v", v1.WrittenAt, v2h.WrittenAt, cur.WrittenAt)
 	}
 	// A status change writes no text and so no version.
-	if _, err := f.svc.SetStatus(f.ctx, alice.principalID, f.projectID, m.ID, memories.StatusArchived); err != nil {
+	if _, err := f.svc.SetStatus(f.ctx, alice.principalID, &alice.clientID, f.projectID, m.ID, memories.StatusArchived); err != nil {
 		t.Fatal(err)
 	}
 	if hist, _ := f.svc.History(f.ctx, alice.principalID, f.projectID, m.ID); len(hist) != 3 || !hist[0].WrittenAt.Equal(cur.WrittenAt) {
@@ -171,7 +171,7 @@ func TestSupersedingFacts(t *testing.T) {
 	}
 	// An archived memory is not in force: nothing to replace.
 	h := f.create(alice, f.projectID, memories.NewMemory{Title: "h"})
-	if _, err := f.svc.SetStatus(f.ctx, alice.principalID, f.projectID, h.ID, memories.StatusArchived); err != nil {
+	if _, err := f.svc.SetStatus(f.ctx, alice.principalID, &alice.clientID, f.projectID, h.ID, memories.StatusArchived); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := sup(h, g, "x"); !errors.Is(err, memories.ErrInvalid) {
@@ -179,12 +179,12 @@ func TestSupersedingFacts(t *testing.T) {
 	}
 	// A superseded memory is never set active or archived again.
 	for _, status := range []string{memories.StatusActive, memories.StatusArchived} {
-		if _, err := f.svc.SetStatus(f.ctx, alice.principalID, f.projectID, a.ID, status); !errors.Is(err, memories.ErrInvalid) {
+		if _, err := f.svc.SetStatus(f.ctx, alice.principalID, &alice.clientID, f.projectID, a.ID, status); !errors.Is(err, memories.ErrInvalid) {
 			t.Errorf("a superseded memory set %s: %v", status, err)
 		}
 	}
 	// An archived one comes back.
-	if back, err := f.svc.SetStatus(f.ctx, alice.principalID, f.projectID, h.ID, memories.StatusActive); err != nil || back.Status != memories.StatusActive {
+	if back, err := f.svc.SetStatus(f.ctx, alice.principalID, &alice.clientID, f.projectID, h.ID, memories.StatusActive); err != nil || back.Status != memories.StatusActive {
 		t.Errorf("an archived memory brought back: %+v, %v", back, err)
 	}
 }
@@ -283,8 +283,15 @@ func TestSupersedingDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.SetStatus(f.ctx, bob.principalID, f.projectID, cockroach.ID, memories.StatusArchived); err != nil {
+	// Archiving a decision takes it out of force, so a token may not.
+	if _, err := f.svc.SetStatus(f.ctx, bob.principalID, &bob.clientID, f.projectID, cockroach.ID, memories.StatusArchived); !errors.Is(err, memories.ErrNeedsPerson) {
+		t.Errorf("a token archiving a decision: %v", err)
+	}
+	if _, err := f.svc.SetStatus(f.ctx, bob.principalID, f.session(bob), f.projectID, cockroach.ID, memories.StatusArchived); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := f.svc.SetStatus(f.ctx, bob.principalID, &bob.clientID, f.projectID, cockroach.ID, memories.StatusActive); !errors.Is(err, memories.ErrNeedsPerson) {
+		t.Errorf("a token bringing a decision back into force: %v", err)
 	}
 	if _, err := f.svc.Decide(f.ctx, alice.principalID, aliceSession, f.projectID, p3.ID, true, ""); !errors.Is(err, memories.ErrInvalid) {
 		t.Errorf("accepting an archived replacement: %v", err)

@@ -291,10 +291,10 @@ func TestSupersededAndArchivedDropOutOfTheDefaultList(t *testing.T) {
 	if sp.Status != memories.SupersessionAccepted || sup.Status != memories.StatusSuperseded || sup.SupersededBy == nil || *sup.SupersededBy != replacement.ID {
 		t.Errorf("superseded: %+v, %+v", sp, sup)
 	}
-	if _, err := f.svc.SetStatus(f.ctx, alice.principalID, f.projectID, stale.ID, memories.StatusArchived); err != nil {
+	if _, err := f.svc.SetStatus(f.ctx, alice.principalID, &alice.clientID, f.projectID, stale.ID, memories.StatusArchived); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.SetStatus(f.ctx, alice.principalID, f.projectID, stale.ID, memories.StatusSuperseded); !errors.Is(err, memories.ErrInvalid) {
+	if _, err := f.svc.SetStatus(f.ctx, alice.principalID, &alice.clientID, f.projectID, stale.ID, memories.StatusSuperseded); !errors.Is(err, memories.ErrInvalid) {
 		t.Errorf("superseding without a replacement: %v", err)
 	}
 	if _, err := f.svc.Supersede(f.ctx, alice.principalID, &alice.clientID, f.projectID, old.ID, old.ID, "why"); !errors.Is(err, memories.ErrInvalid) {
@@ -557,7 +557,7 @@ func TestRecentIsTheNewestActiveMemories(t *testing.T) {
 		f.create(alice, f.projectID, memories.NewMemory{Title: fmt.Sprintf("m%d", i)})
 	}
 	archived := f.create(alice, f.projectID, memories.NewMemory{Title: "archived"})
-	if _, err := f.svc.SetStatus(f.ctx, alice.principalID, f.projectID, archived.ID, memories.StatusArchived); err != nil {
+	if _, err := f.svc.SetStatus(f.ctx, alice.principalID, &alice.clientID, f.projectID, archived.ID, memories.StatusArchived); err != nil {
 		t.Fatal(err)
 	}
 	list, more, err := f.svc.Recent(f.ctx, alice.principalID, f.projectID, 3)

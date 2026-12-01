@@ -31,7 +31,8 @@ All notable changes to Context Commander are documented here. The format follows
   - `POST …/memories/{id}/status` no longer takes `superseded_by`.
   - A superseded memory cannot be set active again.
   - An agent can no longer rewrite a decision's title, body or kind
-    (`403 needs_person`), only its labels. It proposes a new decision instead.
+    (`403 needs_person`), only its labels, nor archive or reactivate one. It
+    proposes a new decision instead.
   - `memory.supersede` needs a `reason` with `superseded_by`.
   - Retention by age (`ccd purge`) never removes a memory that is part of a
     lineage.

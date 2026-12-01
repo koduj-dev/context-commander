@@ -177,7 +177,7 @@ func testFoundByMeaning(t *testing.T, f *fixture) {
 	}
 
 	// Metadata filters still apply to a semantic search: archived is out.
-	if _, err := f.mem.SetStatus(f.ctx, owner, projectID, slow.ID, memories.StatusArchived); err != nil {
+	if _, err := f.mem.SetStatus(f.ctx, owner, nil, projectID, slow.ID, memories.StatusArchived); err != nil {
 		t.Fatal(err)
 	}
 	sem, _ = f.mem.Search(f.ctx, owner, projectID, czech, memories.ModeSemantic, memories.Filter{})

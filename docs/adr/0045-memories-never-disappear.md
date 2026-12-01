@@ -99,7 +99,9 @@ ways:
   (branch, ticket, tags, assignee), but rewriting its title or body, or
   making it something other than a decision, takes a person in the
   interface (`403 needs_person`). Otherwise an agent could turn "use MySQL"
-  into "use Postgres" in place.
+  into "use Postgres" in place. Archiving a decision, or bringing an
+  archived one back, takes a person for the same reason: it takes the
+  decision out of force, or puts it back.
 - A person accepts or rejects the proposal in the interface
   (`POST …/memories/supersessions/{id}/accept` and `…/reject`).
 - Nothing about a proposal is deleted either. A rejected one stays in the

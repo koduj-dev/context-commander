@@ -279,7 +279,7 @@ func registerMemoryTools(server *sdkmcp.Server, deps Deps, principalID, clientID
 			return nil, supersedeResult{}, err
 		}
 		if args.SupersededBy == "" {
-			m, err := deps.Memories.SetStatus(ctx, principalID, projectID, id, args.Status)
+			m, err := deps.Memories.SetStatus(ctx, principalID, &clientID, projectID, id, args.Status)
 			if err != nil {
 				return nil, supersedeResult{}, err
 			}
