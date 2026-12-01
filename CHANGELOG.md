@@ -10,8 +10,9 @@ All notable changes to Context Commander are documented here. The format follows
 
 The connect-your-agent release: a personal agent that works as you in every
 project you can reach, set up in one step with the command handed over, and
-named next to you in everything it does. Plus two fixes from the first real
-installation.
+named next to you in presence, on memories and in the change feed (plan step
+moves and the audit trail still name only you). Plus two fixes from the
+first real installation.
 
 ### Upgrading
 
