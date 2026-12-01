@@ -6,6 +6,28 @@ All notable changes to Context Commander are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.7] — 2026-12-01
+
+The memories-never-disappear release, and a security release: every edit
+keeps the version it replaced, every replacement says why, decisions change
+only when a person accepts, and no token can pass for a person any more.
+Every installation of beta.6 or earlier should upgrade.
+
+### Upgrading
+
+- **Migrations 000053 and 000054 run on start.**
+  - 000053 adds memory versions and the lineage table, backfills a lineage
+    row for every memory that already had `superseded_by`, and takes the
+    `DELETE` grant on `memories` from the server's role.
+  - 000054 revokes every `session` credential that cannot have come from a
+    sign-in (no expiry, or one longer than a sign-in lasts) and every
+    `agent` credential that is not a personal agent. A person who minted
+    such a token by hand issues a plain token instead.
+- **API changes for scripts.** `DELETE …/memories/{id}` is gone, and
+  `POST …/memories/{id}/status` no longer takes `superseded_by`; use
+  `POST …/memories/{id}/supersede` with a `reason`. `POST /v1/me/tokens`
+  refuses `client_type` `session` and `agent`.
+
 ### Security
 
 - **No token can pass for a person any more.** The checks that let only a
@@ -1931,7 +1953,8 @@ database forward. Install it as described in
   by `Create`/`Delete` (`internal/secrets/reference.go`,
   `internal/secrets/service.go`).
 
-[Unreleased]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.6...HEAD
+[Unreleased]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.7...HEAD
+[0.1.0-beta.7]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.6...v0.1.0-beta.7
 [0.1.0-beta.6]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.5...v0.1.0-beta.6
 [0.1.0-beta.5]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.4...v0.1.0-beta.5
 [0.1.0-beta.4]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.3...v0.1.0-beta.4
