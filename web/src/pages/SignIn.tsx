@@ -5,6 +5,7 @@ import { useAuth } from "../app/auth";
 import { Solo } from "../app/Solo";
 import { Btn, Code, Note, Panel, Seg, TextField } from "../ui";
 import { ApiError } from "../lib/api";
+import { passkeysSupported } from "../lib/webauthn";
 
 /**
  * Sign in.
@@ -58,7 +59,10 @@ function takeSignInError(): string | null {
 
 export function SignIn() {
   const t = useT();
-  const { methods, signInWithPassword, signInWithToken } = useAuth();
+  const { methods, signInWithPassword, signInWithToken, signInWithPasskey } = useAuth();
+  // Offered only when the server binds passkeys to this address and the
+  // browser can use them; either missing, the button would only fail.
+  const hasPasskey = methods.some((m) => m.kind === "passkey") && passkeysSupported();
   const providers = methods.filter((m) => m.kind === "oidc" && m.id);
   const [returned] = useState(takeSignInError);
 
@@ -115,14 +119,35 @@ export function SignIn() {
     }
   }
 
+  async function withPasskey() {
+    if (busy) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      await signInWithPasskey();
+    } catch (err) {
+      // Closing the device's prompt is a choice, not a failure to report.
+      if (err instanceof DOMException && err.name === "NotAllowedError") return;
+      if (err instanceof ApiError && err.kind === "rate_limited") setFailure(t("auth.rateLimited"));
+      else setFailure(t("auth.passkeyFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const canSubmit =
     mode === "password" ? email.trim() !== "" && password !== "" : token.trim() !== "";
 
   return (
     <Solo>
       <Panel title={t("auth.title")}>
-        {providers.length > 0 && (
+        {(providers.length > 0 || hasPasskey) && (
           <div className="row wrap mb">
+            {hasPasskey && (
+              <Btn kind="primary" onClick={() => void withPasskey()} disabled={busy}>
+                {t("auth.withPasskey")}
+              </Btn>
+            )}
             {providers.map((p) => (
               <Btn
                 key={p.id}

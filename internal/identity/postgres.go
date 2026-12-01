@@ -616,6 +616,17 @@ func (s *Store) RevokeUserCredentials(ctx context.Context, tx pgx.Tx, userID uui
 	return int(tag.RowsAffected()), nil
 }
 
+// DeleteUserPasskeys removes every passkey of the user and returns how many.
+// Part of revoking everything: a passkey someone else registered on a
+// compromised account would otherwise outlive every revoked token.
+func (s *Store) DeleteUserPasskeys(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (int, error) {
+	tag, err := tx.Exec(ctx, `DELETE FROM passkeys WHERE user_id = $1`, userID)
+	if err != nil {
+		return 0, fmt.Errorf("identity: delete user passkeys: %w", err)
+	}
+	return int(tag.RowsAffected()), nil
+}
+
 // SetTemporaryPassword stores a password its owner must replace at their
 // next sign-in: what an administrator sets for someone (docs/adr/0041).
 func (s *Store) SetTemporaryPassword(ctx context.Context, tx pgx.Tx, userID uuid.UUID, passwordHash string) error {

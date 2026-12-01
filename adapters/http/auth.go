@@ -104,6 +104,9 @@ func (d Deps) listAuthMethods(w http.ResponseWriter, _ *http.Request) {
 	if d.Directory != nil {
 		methods = append(methods, authMethod{Kind: "ldap", ID: d.Directory.Provider()})
 	}
+	if d.Passkeys != nil {
+		methods = append(methods, authMethod{Kind: "passkey"})
+	}
 	for _, p := range d.OIDC {
 		methods = append(methods, authMethod{Kind: "oidc", ID: p.Provider(), Label: p.Label()})
 	}

@@ -216,8 +216,20 @@ export function withQuery(path: string, params: Record<string, string | number |
  * rule — never offer a control for a capability the backend lacks — applied
  * to the one screen that was breaking it.
  */
+/** One step of a passkey ceremony: its id and the options for the browser. */
+export type PasskeyCeremony = { ceremony: string; options: unknown };
+
+export type Passkey = {
+  id: string;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+  /** Backed up, e.g. in a password manager, rather than bound to one device. */
+  synced: boolean;
+};
+
 export type AuthMethod = {
-  kind: "password" | "token" | "ldap" | "oidc";
+  kind: "password" | "token" | "ldap" | "oidc" | "passkey";
   id?: string;
   label?: string;
 };
@@ -1220,6 +1232,20 @@ export const api = {
   signInWithToken: (token: string) =>
     request<{ expires_at: string }>("/auth/token", { method: "POST", body: { token } }),
   signOut: () => request<void>("/auth/session", { method: "DELETE" }),
+  // Passkeys (docs/adr/0047): a challenge, then the device's signed answer.
+  passkeySignInBegin: () =>
+    request<PasskeyCeremony>("/auth/passkey/begin", { method: "POST", body: {} }),
+  passkeySignInFinish: (ceremony: string, credential: unknown) =>
+    request<{ expires_at: string }>("/auth/passkey/finish", {
+      method: "POST",
+      body: { ceremony, credential },
+    }),
+  myPasskeys: () => request<Passkey[]>("/me/passkeys"),
+  passkeyRegisterBegin: () =>
+    request<PasskeyCeremony>("/me/passkeys/begin", { method: "POST", body: {} }),
+  passkeyRegisterFinish: (ceremony: string, name: string, credential: unknown) =>
+    request<Passkey>("/me/passkeys", { method: "POST", body: { ceremony, name, credential } }),
+  deletePasskey: (id: string) => request<void>(`/me/passkeys/${id}`, { method: "DELETE" }),
 
   /** The running version and, when the check is on, the newest release (docs/adr/0043). */
   installationVersion: () =>

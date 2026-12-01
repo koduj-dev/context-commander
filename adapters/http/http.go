@@ -30,6 +30,7 @@ import (
 	"github.com/koduj-dev/context-commander/internal/handoffs"
 	"github.com/koduj-dev/context-commander/internal/history"
 	"github.com/koduj-dev/context-commander/internal/ideas"
+	"github.com/koduj-dev/context-commander/internal/identity"
 	"github.com/koduj-dev/context-commander/internal/installation"
 	"github.com/koduj-dev/context-commander/internal/members"
 	"github.com/koduj-dev/context-commander/internal/memories"
@@ -109,6 +110,11 @@ type Deps struct {
 	// nothing can verify.
 	OIDCCookieKey []byte
 
+	// Passkeys signs people in with passkeys (docs/adr/0047). Nil when the
+	// installation has no public URL to bind them to, which closes every
+	// passkey endpoint.
+	Passkeys *identity.Passkeys
+
 	// FirstRun holds the one-time setup code that lets the very first
 	// administrator be created through the browser (docs/adr/0019). Nil once
 	// the installation has users, and a nil *firstrun.Code accepts nothing —
@@ -161,6 +167,9 @@ func NewHandler(deps Deps) http.Handler {
 			// A PAT is exchanged for a session rather than kept by the page,
 			// which is what lets the browser stop storing a credential.
 			r.Post("/auth/token", deps.signInWithToken)
+			// Passkeys: a challenge, then the device's signed answer.
+			r.Post("/auth/passkey/begin", deps.beginPasskeySignIn)
+			r.Post("/auth/passkey/finish", deps.finishPasskeySignIn)
 			// Sign-out is public on purpose: an expired session must still be
 			// able to clear its cookie, and requiring a valid credential to
 			// end an invalid one leaves the browser holding it.
@@ -203,6 +212,10 @@ func NewHandler(deps Deps) http.Handler {
 			r.Post("/me/agents", deps.createPersonalAgent)
 			r.Delete("/me/agents/{id}", deps.revokePersonalAgent)
 			r.Put("/me/password", deps.changeOwnPassword)
+			r.Get("/me/passkeys", deps.listOwnPasskeys)
+			r.Post("/me/passkeys/begin", deps.beginPasskeyRegistration)
+			r.Post("/me/passkeys", deps.finishPasskeyRegistration)
+			r.Delete("/me/passkeys/{id}", deps.deleteOwnPasskey)
 			r.Get("/me/sessions", deps.listOwnSessions)
 			r.Get("/me/storage", deps.getMyStorage)
 			// Where everyone is, across every project the caller is in.

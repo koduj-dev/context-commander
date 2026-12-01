@@ -109,6 +109,8 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   "update.notes": "发布说明",
   "auth.tokenSessionNote":
     "你是用访问 token 登录的。你可以查看和编辑，但批准、接受和删除需要用密码、passkey 或单点登录登录，因为任何持有你 token 的程序都能创建这个会话。",
+  "auth.withPasskey": "使用 passkey 登录",
+  "auth.passkeyFailed": "无法使用该 passkey 登录。请重试，或改用其他方式。",
   "account.password": "密码",
   "account.passwordLead": "用于登录此界面。agent 和命令行使用访问 token，单独管理。",
   "account.currentPassword": "当前密码",
@@ -122,6 +124,18 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   "account.noPasswordYet": "此账号还没有密码。设置一个，也可以用密码登录。",
   "account.firstPasswordNeedsPerson":
     "此账号没有密码，而你是用访问 token 登录的。设置第一个密码需要用单点登录或 passkey 登录，因为任何持有你 token 的程序都能设置它。请让管理员为你设置一个。运维人员也可以在服务器上运行 ccd user set-password。",
+  "account.passkeys": "Passkey",
+  "account.passkeysLead": "在设备上用指纹、面容或 PIN 登录，而不是密码。这里只保存公钥。",
+  "account.noPasskeys": "还没有 passkey",
+  "account.passkeyName": "Passkey 名称",
+  "account.passkeyNamePlaceholder": "例如：工作笔记本",
+  "account.passkeySynced": "已同步",
+  "account.passkeyAdded": "添加于 {when}",
+  "account.removePasskey": "移除",
+  "account.addPasskey": "添加 passkey",
+  "account.passkeysUnsupported": "此浏览器不支持 passkey。",
+  "account.passkeysNeedPerson":
+    "添加或移除 passkey 需要用密码、passkey 或单点登录登录，不能用访问 token。",
   "account.sessions": "会话",
   "account.sessionsLead":
     "此账号在哪些地方处于登录状态。结束一个会话会立即使它的 cookie 失效，无论它在哪台机器上。",
@@ -416,8 +430,9 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   "admin.resetKeepAccess": "保留",
   "admin.resetRevokeAccess": "全部撤销",
   "admin.resetRevokeHelp":
-    "在所有地方注销此人，并撤销其所有 token 和个人 agent。如果账号可能落入他人之手，请选择此项。",
-  "admin.passwordResetRevoked": "{count, plural, other {已撤销 # 个会话、token 或 agent。}}",
+    "在所有地方注销此人，撤销其所有 token 和个人 agent，并移除其 passkey。如果账号可能落入他人之手，请选择此项。",
+  "admin.passwordResetRevoked":
+    "{count, plural, other {已撤销 # 个会话、token、agent 或 passkey。}}",
   "admin.setPasswordLead":
     "这等于拥有以该用户身份登录的能力——与为他签发 token 相同，而本页面已经能那么做。请通过其他渠道把密码告诉他；此后任何地方都不再显示。",
   "admin.createUserLead": "一个可以持有 token、并被加入项目的人。",

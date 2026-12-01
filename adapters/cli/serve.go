@@ -71,6 +71,7 @@ const (
 	usagePricesEnv      = "CC_USAGE_PRICES"
 	usageRetentionEnv   = "CC_USAGE_LEDGER_RETENTION"
 	trustedProxiesEnv   = "CC_TRUSTED_PROXIES"
+	publicURLEnv        = "CC_PUBLIC_URL"
 )
 
 // isLoopbackAddr reports whether an http.Server.Addr binds only to the local
@@ -383,6 +384,21 @@ func newServeCmd() *cobra.Command {
 			if clientIPs.Configured() {
 				slog.Info("trusting X-Forwarded-For from these proxies", "trusted_proxies", proxies)
 			}
+
+			// Passkeys are bound to the address people open, so they exist
+			// only when the operator says what it is (docs/adr/0047).
+			publicURL, _ := cmd.Flags().GetString("public-url")
+			if publicURL == "" {
+				publicURL = os.Getenv(publicURLEnv)
+			}
+			var passkeys *identity.Passkeys
+			if publicURL != "" {
+				passkeys, err = identity.NewPasskeys(pool, identity.PasskeyConfig{PublicURL: publicURL})
+				if err != nil {
+					return err
+				}
+				slog.Info("passkeys enabled", "relying_party", passkeys.RPID)
+			}
 			limiter := ratelimit.New(ratelimit.Limits{
 				PerCredential:     perCredential,
 				Burst:             burst,
@@ -514,6 +530,7 @@ func newServeCmd() *cobra.Command {
 				Directory:     ldapDir,
 				OIDC:          oidcProviders,
 				OIDCCookieKey: oidcCookieKey,
+				Passkeys:      passkeys,
 				// The cookie is Secure whenever the transport is: TLS here,
 				// or a reverse proxy in front of a loopback bind. Only an
 				// explicit --insecure-allow-cleartext turns it off, because
@@ -606,6 +623,8 @@ func newServeCmd() *cobra.Command {
 		"sustained requests per second allowed per credential (0 disables) — deliberately per credential, not per IP: "+
 			"per IP is limited only on unauthenticated endpoints, see --trusted-proxies")
 	cmd.Flags().Int("rate-limit-burst", 200, "how far above the sustained per-credential rate a short spike may go")
+	cmd.Flags().String("public-url", "",
+		fmt.Sprintf("the address people open this installation at, e.g. https://cc.example.com; turns on passkeys, which are bound to it (defaults to $%s)", publicURLEnv))
 	cmd.Flags().StringSlice("trusted-proxies", nil,
 		fmt.Sprintf("reverse proxies whose X-Forwarded-For is believed, as addresses or CIDRs, e.g. 127.0.0.1,::1 (defaults to $%s; empty trusts none)", trustedProxiesEnv))
 	cmd.Flags().Float64("rate-limit-unauthenticated-per-minute", 60,

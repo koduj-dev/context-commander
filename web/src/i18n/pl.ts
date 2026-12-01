@@ -104,6 +104,9 @@ export const pl: Partial<Record<MessageKey, string>> = {
   "update.notes": "Informacje o wydaniu",
   "auth.tokenSessionNote":
     "Jesteś zalogowany tokenem dostępu. Możesz czytać i edytować, ale zatwierdzanie, akceptowanie i usuwanie wymagają logowania hasłem, passkey lub logowaniem jednokrotnym, bo wszystko, co ma Twój token, mogłoby utworzyć tę sesję.",
+  "auth.withPasskey": "Zaloguj się passkey",
+  "auth.passkeyFailed":
+    "Nie udało się zalogować tym passkey. Spróbuj ponownie albo użyj innego sposobu.",
   "account.password": "Hasło",
   "account.passwordLead":
     "Służy do logowania w tym interfejsie. Agenci i wiersz poleceń używają tokenów dostępu, zarządzanych osobno.",
@@ -118,6 +121,19 @@ export const pl: Partial<Record<MessageKey, string>> = {
   "account.noPasswordYet": "To konto nie ma jeszcze hasła. Ustaw je, by logować się także nim.",
   "account.firstPasswordNeedsPerson":
     "To konto nie ma hasła, a Ty jesteś zalogowany tokenem dostępu. Pierwsze hasło wymaga logowania jednokrotnego lub passkey, bo wszystko, co ma Twój token, mogłoby je ustawić. Poproś administratora, by je dla Ciebie ustawił. Operator może też uruchomić na serwerze ccd user set-password.",
+  "account.passkeys": "Passkeye",
+  "account.passkeysLead":
+    "Loguj się odciskiem palca, twarzą lub kodem PIN na swoim urządzeniu zamiast hasłem. Przechowywany jest tu tylko klucz publiczny.",
+  "account.noPasskeys": "Nie ma jeszcze passkeyów",
+  "account.passkeyName": "Nazwa passkey",
+  "account.passkeyNamePlaceholder": "np. Laptop służbowy",
+  "account.passkeySynced": "synchronizowany",
+  "account.passkeyAdded": "Dodano {when}",
+  "account.removePasskey": "Usuń",
+  "account.addPasskey": "Dodaj passkey",
+  "account.passkeysUnsupported": "Ta przeglądarka nie obsługuje passkeyów.",
+  "account.passkeysNeedPerson":
+    "Dodanie lub usunięcie passkey wymaga logowania hasłem, passkey lub logowaniem jednokrotnym, a nie tokenem dostępu.",
   "account.sessions": "Sesje",
   "account.sessionsLead":
     "Gdzie to konto jest zalogowane. Zakończenie sesji natychmiast unieważnia jej ciasteczko, na którejkolwiek maszynie się znajduje.",
@@ -426,9 +442,9 @@ export const pl: Partial<Record<MessageKey, string>> = {
   "admin.resetKeepAccess": "Zachowaj",
   "admin.resetRevokeAccess": "Unieważnij wszystko",
   "admin.resetRevokeHelp":
-    "Wylogowuje tę osobę wszędzie i unieważnia każdy jej token i osobistego agenta. Wybierz to, jeśli konto może być w cudzych rękach.",
+    "Wylogowuje tę osobę wszędzie, unieważnia każdy jej token i osobistego agenta oraz usuwa jej passkeye. Wybierz to, jeśli konto może być w cudzych rękach.",
   "admin.passwordResetRevoked":
-    "{count, plural, one {Unieważniono # sesję, token lub agenta.} few {Unieważniono # sesje, tokeny i agentów.} many {Unieważniono # sesji, tokenów i agentów.} other {Unieważniono # sesji, tokenów i agentów.}}",
+    "{count, plural, one {Unieważniono # sesję, token, agenta lub passkey.} few {Unieważniono # sesje, tokeny, agentów i passkeye.} many {Unieważniono # sesji, tokenów, agentów i passkeyów.} other {Unieważniono # sesji, tokenów, agentów i passkeyów.}}",
   "admin.setPasswordLead":
     "To możliwość zalogowania się jako ta osoba — to samo co wydanie jej tokenu, co ten ekran już robi. Przekaż hasło innym kanałem; później nie jest nigdzie pokazywane.",
   "admin.createUserLead": "Osoba, która może trzymać token i zostać dodana do projektów.",

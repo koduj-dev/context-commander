@@ -34,6 +34,9 @@ CC_OIDC_CLIENT_SECRET=...
 # shows the exact range; Docker's defaults fall inside this one.
 CC_TRUSTED_PROXIES=172.16.0.0/12
 
+# The address people open; turns on passkeys (docs/adr/0047).
+CC_PUBLIC_URL=https://cc.example.com
+
 # Optional: what tokens would cost on the API, as an estimate.
 # CC_USAGE_PRICES=/data/usage-prices.json
 

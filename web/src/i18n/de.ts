@@ -88,6 +88,9 @@ export const de: Partial<Record<MessageKey, string>> = {
   "update.notes": "Versionshinweise",
   "auth.tokenSessionNote":
     "Sie sind mit einem Zugriffstoken angemeldet. Sie können lesen und bearbeiten, aber Freigeben, Annehmen und Löschen erfordern eine Anmeldung mit Passwort, Passkey oder Single Sign-on, denn alles, was Ihr Token besitzt, könnte diese Sitzung erzeugen.",
+  "auth.withPasskey": "Mit einem Passkey anmelden",
+  "auth.passkeyFailed":
+    "Mit diesem Passkey war keine Anmeldung möglich. Versuchen Sie es erneut oder melden Sie sich anders an.",
   "account.password": "Passwort",
   "account.passwordLead":
     "Wird für die Anmeldung an dieser Oberfläche verwendet. Agenten und die Kommandozeile verwenden stattdessen Zugriffstoken, die separat verwaltet werden.",
@@ -103,6 +106,19 @@ export const de: Partial<Record<MessageKey, string>> = {
     "Dieses Konto hat noch kein Passwort. Legen Sie eines fest, um sich auch damit anzumelden.",
   "account.firstPasswordNeedsPerson":
     "Dieses Konto hat kein Passwort, und Sie sind mit einem Zugriffstoken angemeldet. Ein erstes Passwort erfordert eine Anmeldung per Single Sign-on oder Passkey, denn alles, was Ihr Token besitzt, könnte es festlegen. Bitten Sie eine Administratorin oder einen Administrator, eines für Sie zu setzen. Eine Betreiberin oder ein Betreiber kann auf dem Server auch ccd user set-password ausführen.",
+  "account.passkeys": "Passkeys",
+  "account.passkeysLead":
+    "Melden Sie sich mit Fingerabdruck, Gesicht oder einer PIN auf Ihrem Gerät an statt mit einem Passwort. Hier wird nur ein öffentlicher Schlüssel gespeichert.",
+  "account.noPasskeys": "Noch keine Passkeys",
+  "account.passkeyName": "Name des Passkeys",
+  "account.passkeyNamePlaceholder": "z. B. Arbeitslaptop",
+  "account.passkeySynced": "synchronisiert",
+  "account.passkeyAdded": "Hinzugefügt {when}",
+  "account.removePasskey": "Entfernen",
+  "account.addPasskey": "Passkey hinzufügen",
+  "account.passkeysUnsupported": "Dieser Browser unterstützt keine Passkeys.",
+  "account.passkeysNeedPerson":
+    "Einen Passkey hinzuzufügen oder zu entfernen erfordert eine Anmeldung mit Passwort, Passkey oder Single Sign-on, nicht mit einem Zugriffstoken.",
   "account.sessions": "Sitzungen",
   "account.sessionsLead":
     "Wo dieses Konto angemeldet ist. Eine Sitzung zu beenden macht ihr Cookie sofort ungültig, auf welchem Rechner es auch liegt.",
@@ -371,9 +387,9 @@ export const de: Partial<Record<MessageKey, string>> = {
   "admin.resetKeepAccess": "Behalten",
   "admin.resetRevokeAccess": "Alle widerrufen",
   "admin.resetRevokeHelp":
-    "Meldet die Person überall ab und widerruft jedes Token und jeden persönlichen Agenten. Wählen Sie das, wenn das Konto in fremden Händen sein könnte.",
+    "Meldet die Person überall ab, widerruft jedes Token und jeden persönlichen Agenten und entfernt ihre Passkeys. Wählen Sie das, wenn das Konto in fremden Händen sein könnte.",
   "admin.passwordResetRevoked":
-    "{count, plural, one {# Sitzung, Token oder Agent wurde widerrufen.} other {# Sitzungen, Token und Agenten wurden widerrufen.}}",
+    "{count, plural, one {# Sitzung, Token, Agent oder Passkey wurde widerrufen.} other {# Sitzungen, Token, Agenten und Passkeys wurden widerrufen.}}",
   "admin.setPasswordLead":
     "Das ist die Möglichkeit, sich als diese Person anzumelden — dasselbe wie ein Token für sie auszustellen, was dieser Bildschirm schon tut. Teilen Sie das Passwort auf einem anderen Weg mit; danach wird es nirgends mehr angezeigt.",
   "admin.createUserLead":

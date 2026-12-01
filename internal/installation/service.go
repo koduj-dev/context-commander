@@ -185,9 +185,9 @@ func (s *Service) CreateUser(
 // otherwise set one for any account, its administrator's included, and sign
 // in as them.
 //
-// revokeCredentials also ends the person's sessions and revokes their
-// tokens and personal agents, for when the account may be in someone else's
-// hands. It is a choice and not the default, because the commonest reason
+// revokeCredentials also ends the person's sessions, revokes their tokens
+// and personal agents and removes their passkeys, for when the account may
+// be in someone else's hands. It is a choice and not the default, because the commonest reason
 // for a reset is a forgotten password, and that should not cost someone
 // their agents. The caller's own current credential is kept, so an
 // administrator resetting their own account is not signed out mid-request.
@@ -218,6 +218,11 @@ func (s *Service) SetUserPassword(
 		}
 		if revokeCredentials {
 			revoked, err = s.identity.RevokeUserCredentials(ctx, tx, targetUserID, clientID)
+			if err != nil {
+				return err
+			}
+			removed, err := s.identity.DeleteUserPasskeys(ctx, tx, targetUserID)
+			revoked += removed
 			return err
 		}
 		return nil

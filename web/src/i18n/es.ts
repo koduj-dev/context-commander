@@ -84,6 +84,9 @@ export const es: Partial<Record<MessageKey, string>> = {
   "update.notes": "Notas de la versión",
   "auth.tokenSessionNote":
     "Ha iniciado sesión con un token de acceso. Puede leer y editar, pero aprobar, aceptar y eliminar requieren iniciar sesión con contraseña, passkey o inicio de sesión único, porque cualquier cosa que tenga su token podría crear esta sesión.",
+  "auth.withPasskey": "Iniciar sesión con una passkey",
+  "auth.passkeyFailed":
+    "No se pudo iniciar sesión con esa passkey. Inténtelo de nuevo o use otro método.",
   "account.password": "Contraseña",
   "account.passwordLead":
     "Se usa para iniciar sesión en esta interfaz. Los agentes y la línea de comandos usan tokens de acceso, que se gestionan por separado.",
@@ -99,6 +102,19 @@ export const es: Partial<Record<MessageKey, string>> = {
     "Esta cuenta todavía no tiene contraseña. Establezca una para iniciar sesión también con ella.",
   "account.firstPasswordNeedsPerson":
     "Esta cuenta no tiene contraseña y ha iniciado sesión con un token de acceso. Una primera contraseña requiere iniciar sesión con inicio de sesión único o una passkey, porque cualquier cosa que tenga su token podría establecerla. Pida a un administrador que se la establezca. Un operador también puede ejecutar ccd user set-password en el servidor.",
+  "account.passkeys": "Passkeys",
+  "account.passkeysLead":
+    "Inicie sesión con su huella, su cara o un PIN en su dispositivo en lugar de una contraseña. Aquí solo se guarda una clave pública.",
+  "account.noPasskeys": "Todavía no hay passkeys",
+  "account.passkeyName": "Nombre de la passkey",
+  "account.passkeyNamePlaceholder": "p. ej. Portátil del trabajo",
+  "account.passkeySynced": "sincronizada",
+  "account.passkeyAdded": "Añadida {when}",
+  "account.removePasskey": "Quitar",
+  "account.addPasskey": "Añadir una passkey",
+  "account.passkeysUnsupported": "Este navegador no admite passkeys.",
+  "account.passkeysNeedPerson":
+    "Añadir o quitar una passkey requiere iniciar sesión con contraseña, passkey o inicio de sesión único, no con un token de acceso.",
   "account.sessions": "Sesiones",
   "account.sessionsLead":
     "Dónde está iniciada la sesión de esta cuenta. Cerrar una sesión invalida su cookie de inmediato, en cualquier equipo que la tenga.",
@@ -365,9 +381,9 @@ export const es: Partial<Record<MessageKey, string>> = {
   "admin.resetKeepAccess": "Conservarlos",
   "admin.resetRevokeAccess": "Revocarlos todos",
   "admin.resetRevokeHelp":
-    "Cierra todas sus sesiones y revoca todos sus tokens y agentes personales. Elíjalo si la cuenta puede estar en manos de otra persona.",
+    "Cierra todas sus sesiones, revoca todos sus tokens y agentes personales y quita sus passkeys. Elíjalo si la cuenta puede estar en manos de otra persona.",
   "admin.passwordResetRevoked":
-    "{count, plural, one {Se revocó # sesión, token o agente.} other {Se revocaron # sesiones, tokens y agentes.}}",
+    "{count, plural, one {Se revocó # sesión, token, agente o passkey.} other {Se revocaron # sesiones, tokens, agentes y passkeys.}}",
   "admin.setPasswordLead":
     "Esto es poder iniciar sesión como esa persona: lo mismo que emitirle un token, algo que esta pantalla ya hace. Comunique la contraseña por otro medio; después no se muestra en ningún sitio.",
   "admin.createUserLead": "Una persona que puede tener un token y ser añadida a proyectos.",

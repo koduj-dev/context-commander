@@ -108,6 +108,9 @@ export const fr: Partial<Record<MessageKey, string>> = {
   "update.notes": "Notes de version",
   "auth.tokenSessionNote":
     "Vous êtes connecté avec un token d’accès. Vous pouvez lire et modifier, mais approuver, accepter et supprimer exigent une connexion par mot de passe, passkey ou authentification unique, car tout ce qui détient votre token pourrait créer cette session.",
+  "auth.withPasskey": "Se connecter avec une passkey",
+  "auth.passkeyFailed":
+    "Cette passkey n’a pas permis de vous connecter. Réessayez, ou utilisez un autre moyen.",
   "account.password": "Mot de passe",
   "account.passwordLead":
     "Sert à se connecter à cette interface. Les agents et la ligne de commande utilisent des tokens d’accès, gérés séparément.",
@@ -123,6 +126,19 @@ export const fr: Partial<Record<MessageKey, string>> = {
     "Ce compte n’a pas encore de mot de passe. Définissez-en un pour vous connecter aussi avec.",
   "account.firstPasswordNeedsPerson":
     "Ce compte n’a pas de mot de passe, et vous êtes connecté avec un token d’accès. Un premier mot de passe exige une connexion par authentification unique ou passkey, car tout ce qui détient votre token pourrait le définir. Demandez à un administrateur de vous en définir un. Un opérateur peut aussi lancer ccd user set-password sur le serveur.",
+  "account.passkeys": "Passkeys",
+  "account.passkeysLead":
+    "Connectez-vous avec votre empreinte, votre visage ou un code PIN sur votre appareil plutôt qu’avec un mot de passe. Seule une clé publique est conservée ici.",
+  "account.noPasskeys": "Aucune passkey pour l’instant",
+  "account.passkeyName": "Nom de la passkey",
+  "account.passkeyNamePlaceholder": "p. ex. Portable du bureau",
+  "account.passkeySynced": "synchronisée",
+  "account.passkeyAdded": "Ajoutée {when}",
+  "account.removePasskey": "Retirer",
+  "account.addPasskey": "Ajouter une passkey",
+  "account.passkeysUnsupported": "Ce navigateur ne prend pas en charge les passkeys.",
+  "account.passkeysNeedPerson":
+    "Ajouter ou retirer une passkey exige une connexion par mot de passe, passkey ou authentification unique, pas par token d’accès.",
   "account.sessions": "Sessions",
   "account.sessionsLead":
     "Où ce compte est connecté. Mettre fin à une session invalide son cookie immédiatement, sur quelque machine qu’il se trouve.",
@@ -423,9 +439,9 @@ export const fr: Partial<Record<MessageKey, string>> = {
   "admin.resetKeepAccess": "Les conserver",
   "admin.resetRevokeAccess": "Tout révoquer",
   "admin.resetRevokeHelp":
-    "La déconnecte partout et révoque tous ses tokens et agents personnels. Choisissez ceci si le compte peut être entre d’autres mains.",
+    "La déconnecte partout, révoque tous ses tokens et agents personnels et retire ses passkeys. Choisissez ceci si le compte peut être entre d’autres mains.",
   "admin.passwordResetRevoked":
-    "{count, plural, one {# session, token ou agent a été révoqué.} other {# sessions, tokens et agents ont été révoqués.}}",
+    "{count, plural, one {# session, token, agent ou passkey a été révoqué.} other {# sessions, tokens, agents et passkeys ont été révoqués.}}",
   "admin.setPasswordLead":
     "C’est le pouvoir de se connecter à sa place — comme lui délivrer un token, ce que cet écran fait déjà. Transmettez-lui le mot de passe par un autre canal ; il n’est affiché nulle part ensuite.",
   "admin.createUserLead": "Une personne qui peut détenir un token et être ajoutée à des projets.",

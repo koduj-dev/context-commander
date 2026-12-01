@@ -4,6 +4,7 @@ import { useFormat } from "../app/prefs";
 import { useAuth } from "../app/auth";
 import { ApiError, api } from "../lib/api";
 import { useResource } from "../lib/resource";
+import { createPasskey, passkeysSupported } from "../lib/webauthn";
 import { meterTone, usedPercent } from "./AdminStorage";
 import {
   Badge,
@@ -243,6 +244,152 @@ export function SessionsPanel() {
             </tr>
           ))}
         </DataTable>
+      )}
+    </Panel>
+  );
+}
+
+/**
+ * Passkeys: signing in with a fingerprint, face or PIN on a device instead
+ * of a password (docs/adr/0047).
+ *
+ * Absent when the installation has none to offer (the list answers 404).
+ * Adding and removing one takes the person signed in themselves, not a
+ * session from a token, because a passkey is a way in (docs/adr/0046); the
+ * panel says so rather than offering buttons that would be refused.
+ */
+export function PasskeysPanel() {
+  const t = useT();
+  const f = useFormat();
+  const { me } = useAuth();
+  const { data, error, loading, reload } = useResource(() => api.myPasskeys(), []);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failure, setFailure] = useState<unknown>();
+
+  if (error instanceof ApiError && error.kind === "not_found") return null;
+  if (me?.kind !== "user") return null;
+
+  const person = me.signed_in_as_person;
+  const supported = passkeysSupported();
+  const keys = data ?? [];
+
+  async function add() {
+    if (busy || !name.trim()) return;
+    setBusy("add");
+    setFailure(undefined);
+    try {
+      const { ceremony, options } = await api.passkeyRegisterBegin();
+      const credential = await createPasskey(options);
+      await api.passkeyRegisterFinish(ceremony, name.trim(), credential);
+      setName("");
+      reload();
+    } catch (err) {
+      // Closing the device's prompt is a choice, not an error.
+      if (!(err instanceof DOMException && err.name === "NotAllowedError")) setFailure(err);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function remove(id: string) {
+    setBusy(id);
+    setFailure(undefined);
+    try {
+      await api.deletePasskey(id);
+      reload();
+    } catch (err) {
+      setFailure(err);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Panel title={t("account.passkeys")}>
+      <p className="sec lead-out">{t("account.passkeysLead")}</p>
+
+      {loading && <Loading />}
+      {error !== undefined && <ErrorState error={error} onRetry={reload} />}
+      {!loading && error === undefined && keys.length === 0 && (
+        <EmptyState title={t("account.noPasskeys")} />
+      )}
+      {!loading && error === undefined && keys.length > 0 && (
+        <DataTable
+          columns={[
+            { key: "name", label: t("account.passkeyName") },
+            { key: "used", label: t("account.sessionLastUsed"), align: "r" },
+            { key: "actions", align: "r" },
+          ]}
+        >
+          {keys.map((k) => (
+            <tr key={k.id}>
+              <td>
+                <Cell
+                  primary={
+                    <>
+                      {k.name}{" "}
+                      {k.synced && <Badge tone="neutral">{t("account.passkeySynced")}</Badge>}
+                    </>
+                  }
+                  secondary={
+                    <span className="dim">
+                      {t("account.passkeyAdded", { when: f.stamp(k.created_at) })}
+                    </span>
+                  }
+                />
+              </td>
+              <td className="r">
+                <span className="dim">
+                  {k.last_used_at ? f.relative(k.last_used_at) : t("common.never")}
+                </span>
+              </td>
+              <td className="r">
+                <Btn
+                  small
+                  kind="danger"
+                  disabled={!person || busy === k.id}
+                  onClick={() => void remove(k.id)}
+                >
+                  {t("account.removePasskey")}
+                </Btn>
+              </td>
+            </tr>
+          ))}
+        </DataTable>
+      )}
+
+      <div className="mt">
+        {!supported ? (
+          <Note tone="info">{t("account.passkeysUnsupported")}</Note>
+        ) : !person ? (
+          <Note tone="info">{t("account.passkeysNeedPerson")}</Note>
+        ) : (
+          <div className="stack">
+            <TextField
+              label={t("account.passkeyName")}
+              value={name}
+              onChange={setName}
+              placeholder={t("account.passkeyNamePlaceholder")}
+              grow
+              labelled
+            />
+            <div className="row">
+              <Btn
+                kind="primary"
+                onClick={() => void add()}
+                disabled={busy !== null || !name.trim()}
+              >
+                {busy === "add" ? t("common.loading") : t("account.addPasskey")}
+              </Btn>
+            </div>
+          </div>
+        )}
+      </div>
+      {failure !== undefined && (
+        <div className="mt">
+          <ErrorState error={failure} />
+        </div>
       )}
     </Panel>
   );
