@@ -579,6 +579,31 @@ func (s *Store) SetPassword(ctx context.Context, tx pgx.Tx, userID uuid.UUID, pa
 // principal: sessions, tokens and personal agents. except, when set, is
 // kept (the caller's own credential). It returns how many it revoked.
 func (s *Store) RevokeUserCredentials(ctx context.Context, tx pgx.Tx, userID uuid.UUID, except *uuid.UUID) (int, error) {
+	// Under the credential lock, so a token being issued right now either
+	// exists before this statement runs, and is revoked, or is refused
+	// because its issuing credential is revoked (lockCredentials).
+	var principals []uuid.UUID
+	rows, err := tx.Query(ctx, `SELECT id FROM principals WHERE user_id = $1 ORDER BY id`, userID)
+	if err != nil {
+		return 0, fmt.Errorf("identity: revoke user credentials: %w", err)
+	}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		principals = append(principals, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	for _, id := range principals {
+		if err := lockCredentials(ctx, tx, id); err != nil {
+			return 0, err
+		}
+	}
 	tag, err := tx.Exec(ctx,
 		`UPDATE client_credentials SET revoked_at = now()
 		 WHERE revoked_at IS NULL

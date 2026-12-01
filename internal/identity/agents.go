@@ -55,6 +55,9 @@ func (s *Store) CreatePersonalAgent(
 	if err := ValidateExpiresAt(expiresAt); err != nil {
 		return "", PersonalAgent{}, err
 	}
+	if err := requireActiveIssuer(ctx, tx, principalID, clientID); err != nil {
+		return "", PersonalAgent{}, err
+	}
 	// A savepoint, so a duplicate name leaves the caller's transaction
 	// usable for the error it reports.
 	if _, err := tx.Exec(ctx, `SAVEPOINT personal_agent`); err != nil {

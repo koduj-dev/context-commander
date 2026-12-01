@@ -34,7 +34,8 @@ All notable changes to Context Commander are documented here. The format follows
   someone's password can also end their sessions and revoke their tokens
   and personal agents (`revoke_credentials` on
   `PUT /v1/installation/users/{id}/password`, which now answers 200 with
-  how many it revoked). Keeping them stays the default.
+  how many it revoked). Keeping them stays the default. A token being
+  issued at that moment is either refused or revoked with the rest.
 - `GET /v1/me` says how the session began (`signed_in_with`) and whether it
   may do what only a person may (`signed_in_as_person`).
 

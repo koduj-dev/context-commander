@@ -54,6 +54,55 @@ func (s *Store) IssueToken(ctx context.Context, tx pgx.Tx, principalID uuid.UUID
 	return s.IssueCredential(ctx, tx, principalID, ct, expiresAt)
 }
 
+// ErrIssuerRevoked is a request to issue a credential whose own credential
+// was revoked while it ran, by a reset that revoked everything.
+var ErrIssuerRevoked = errors.New("identity: the credential making this request has been revoked")
+
+// lockCredentials serialises issuing and revoking a principal's
+// credentials. Without it a request authenticated a moment before a
+// revoke-everything reset could insert its new token just after the reset
+// committed, and that token would survive it. The lock is a transaction
+// advisory lock keyed on the principal, released at commit.
+func lockCredentials(ctx context.Context, tx pgx.Tx, principalID uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('credentials:' || $1::text, 0))`, principalID); err != nil {
+		return fmt.Errorf("identity: lock credentials: %w", err)
+	}
+	return nil
+}
+
+// requireActiveIssuer takes the principal's credential lock and then checks
+// that issuer, the credential making the request, is still valid. Under the
+// lock, a revocation is either already committed, and seen here, or waits
+// until this transaction's new credential exists, and revokes it too.
+func requireActiveIssuer(ctx context.Context, tx pgx.Tx, principalID uuid.UUID, issuer *uuid.UUID) error {
+	if err := lockCredentials(ctx, tx, principalID); err != nil {
+		return err
+	}
+	if issuer == nil {
+		return ErrIssuerRevoked
+	}
+	var active bool
+	err := tx.QueryRow(ctx,
+		`SELECT revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())
+		 FROM client_credentials WHERE id = $1 AND principal_id = $2`, *issuer, principalID).Scan(&active)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !active) {
+		return ErrIssuerRevoked
+	}
+	if err != nil {
+		return fmt.Errorf("identity: check issuing credential: %w", err)
+	}
+	return nil
+}
+
+// IssueTokenAs is IssueToken for a principal issuing its own token with
+// the credential issuer, which must still be valid when the token is made.
+func (s *Store) IssueTokenAs(ctx context.Context, tx pgx.Tx, issuer *uuid.UUID, principalID uuid.UUID, clientType string, expiresAt *time.Time) (string, ClientCredential, error) {
+	if err := requireActiveIssuer(ctx, tx, principalID, issuer); err != nil {
+		return "", ClientCredential{}, err
+	}
+	return s.IssueToken(ctx, tx, principalID, clientType, expiresAt)
+}
+
 // ErrNotPersonToken is a token that cannot be exchanged for a browser
 // session: a personal agent's, a service principal's, or a session's own.
 var ErrNotPersonToken = errors.New("identity: only a person's own access token can be exchanged for a session; agent and service tokens cannot")

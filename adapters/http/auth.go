@@ -153,7 +153,7 @@ func (d Deps) signInWithPassword(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case err == nil:
-		d.issueSessionResponse(w, r, principal.ID, identity.SignInPassword)
+		d.issueSessionResponse(w, r, principal.ID, identity.SignInPassword, nil)
 		return
 	case !errors.Is(err, identity.ErrInvalidCredentials):
 		internalError(w, r, err, "could not complete sign-in")
@@ -208,7 +208,7 @@ func (d Deps) directorySignIn(w http.ResponseWriter, r *http.Request, identifier
 			internalError(w, r, perr, "could not create an account for this directory user")
 			return true
 		}
-		d.issueSessionResponse(w, r, principal.ID, identity.SignInLDAP)
+		d.issueSessionResponse(w, r, principal.ID, identity.SignInLDAP, nil)
 		return true
 
 	case errors.Is(err, directory.ErrNoSuchUser), errors.Is(err, directory.ErrInvalidCredentials):
@@ -255,8 +255,15 @@ func (d Deps) recordSignInFailure(r *http.Request, reason string, kind security.
 // issueSessionResponse mints a session, sets the cookie and describes who the
 // caller now is. Shared by password sign-in and by first-run setup, which
 // must leave the new administrator signed in rather than at a login form.
-func (d Deps) issueSessionResponse(w http.ResponseWriter, r *http.Request, principalID uuid.UUID, method identity.SignInMethod) {
-	expires, err := d.startSession(w, r, principalID, method)
+//
+// issuer is the token a token exchange presented, which must still be valid
+// when the session is made; nil for every other sign-in.
+func (d Deps) issueSessionResponse(w http.ResponseWriter, r *http.Request, principalID uuid.UUID, method identity.SignInMethod, issuer *uuid.UUID) {
+	expires, err := d.startSession(w, r, principalID, method, issuer)
+	if errors.Is(err, identity.ErrIssuerRevoked) {
+		writeError(w, http.StatusUnauthorized, "unauthorized", "that token is not valid")
+		return
+	}
 	if err != nil {
 		internalError(w, r, err, "could not start a session")
 		return
@@ -280,8 +287,17 @@ func (d Deps) issueSessionResponse(w http.ResponseWriter, r *http.Request, princ
 // copied it before is the reason someone signs in again. Every sign-in goes
 // through here (password, directory, token, first-run setup, OIDC), so they
 // all behave the same.
-func (d Deps) startSession(w http.ResponseWriter, r *http.Request, principalID uuid.UUID, method identity.SignInMethod) (time.Time, error) {
-	token, cred, err := identity.IssueSession(r.Context(), d.Pool, principalID, method)
+func (d Deps) startSession(w http.ResponseWriter, r *http.Request, principalID uuid.UUID, method identity.SignInMethod, issuer *uuid.UUID) (time.Time, error) {
+	var (
+		token string
+		cred  identity.ClientCredential
+		err   error
+	)
+	if issuer != nil {
+		token, cred, err = identity.IssueSessionFromToken(r.Context(), d.Pool, principalID, *issuer)
+	} else {
+		token, cred, err = identity.IssueSession(r.Context(), d.Pool, principalID, method)
+	}
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -473,7 +489,7 @@ func (d Deps) completeSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	d.issueSessionResponse(w, r, principalID, identity.SignInSetup)
+	d.issueSessionResponse(w, r, principalID, identity.SignInSetup, nil)
 }
 
 // ---------------------------------------------------------------------------
@@ -554,7 +570,7 @@ func (d Deps) signInWithToken(w http.ResponseWriter, r *http.Request) {
 	// It is recorded as a token sign-in: it works like any session but does
 	// not pass the checks that need the person themselves (docs/adr/0046),
 	// because whoever holds the token, an agent included, can make one.
-	d.issueSessionResponse(w, r, cred.PrincipalID, identity.SignInToken)
+	d.issueSessionResponse(w, r, cred.PrincipalID, identity.SignInToken, &cred.ID)
 }
 
 // ---------------------------------------------------------------------------

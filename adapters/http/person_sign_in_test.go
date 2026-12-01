@@ -163,7 +163,7 @@ func TestAFirstPasswordFromASingleSignOnSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cookie := &http.Cookie{Name: "cc_session", Value: token} //nolint:gosec // G124: a request cookie in a test, not one the server sets
+	cookie := &http.Cookie{Name: "cc_session", Value: token}                            //nolint:gosec // G124: a request cookie in a test, not one the server sets
 	body, _ := json.Marshal(map[string]string{"new_password": "my own first password"}) //nolint:gosec // G101: test fixture
 	if r := f.cookieDo(http.MethodPut, "/v1/me/password", cookie, string(body)); r.status != http.StatusNoContent {
 		t.Fatalf("first password from an oidc session: %d %s", r.status, r.body)

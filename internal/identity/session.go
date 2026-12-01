@@ -128,12 +128,28 @@ func (m SignInMethod) ProvesPerson() bool {
 // ClientCredential.Active and rate-limited by the limiter already keyed on
 // credential id. Nothing here re-implements any of those.
 func IssueSession(ctx context.Context, pool *db.Pool, principalID uuid.UUID, method SignInMethod) (token string, cred ClientCredential, err error) {
+	return issueSession(ctx, pool, principalID, method, nil)
+}
+
+// IssueSessionFromToken is IssueSession for a token exchange: the token,
+// issuer, must still be valid when the session is made, so a reset that
+// revokes the token does not leave a session it started a moment before.
+func IssueSessionFromToken(ctx context.Context, pool *db.Pool, principalID uuid.UUID, issuer uuid.UUID) (string, ClientCredential, error) {
+	return issueSession(ctx, pool, principalID, SignInToken, &issuer)
+}
+
+func issueSession(ctx context.Context, pool *db.Pool, principalID uuid.UUID, method SignInMethod, issuer *uuid.UUID) (token string, cred ClientCredential, err error) {
 	if method != SignInToken && !method.ProvesPerson() {
 		return "", ClientCredential{}, fmt.Errorf("identity: issue session: unknown sign-in method %q", method)
 	}
 	expiresAt := time.Now().Add(SessionLifetime)
 	store := NewStore()
 	err = db.WithoutPrincipal(ctx, pool, func(tx pgx.Tx) error {
+		if issuer != nil {
+			if err := requireActiveIssuer(ctx, tx, principalID, issuer); err != nil {
+				return err
+			}
+		}
 		var err error
 		token, cred, err = store.IssueCredential(ctx, tx, principalID, SessionClientType, &expiresAt)
 		if err != nil {
