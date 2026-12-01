@@ -43,6 +43,14 @@ first, finds nothing, and so does a failed one. A registration ceremony
 belongs to the principal that began it, and nobody else can spend it.
 Ceremonies last five minutes.
 
+**Open challenges are capped.** Beginning a sign-in needs no credential and
+writes a row. Behind a local proxy without `--trusted-proxies` there is no
+per-address limit, so at most 10,000 sign-in challenges may be open across
+the installation, and five registrations per person. Past that, begin
+answers 503 with `Retry-After`. The twenty-passkey limit is counted again
+when a registration finishes, under the credential lock, so registrations
+begun in parallel cannot exceed it.
+
 **A key whose signature counter goes backwards is refused.** It means a
 copy exists somewhere. Synced passkeys keep the counter at zero and are
 unaffected.
@@ -62,7 +70,13 @@ passkeys only over https, or over plain http on `localhost`.
 (ADR 0046). A passkey someone else added to a compromised account would
 otherwise outlive every revoked token. The reset and a passkey being
 registered at that moment take the same lock as issuing a token, so the
-new passkey is either refused or removed with the rest.
+new passkey is either refused or removed with the rest. The session a
+passkey sign-in starts is issued under that lock too, and only if the
+passkey still exists.
+
+**A temporary password still has to be changed.** A session from a passkey
+is held to an administrator's temporary password (ADR 0041) like any
+other session.
 
 The library is `github.com/go-webauthn/webauthn`, which implements the
 verification. The server keeps the policy: who may register, single use,

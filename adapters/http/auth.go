@@ -259,11 +259,12 @@ func (d Deps) recordSignInFailure(r *http.Request, reason string, kind security.
 // caller now is. Shared by password sign-in and by first-run setup, which
 // must leave the new administrator signed in rather than at a login form.
 //
-// issuer is the token a token exchange presented, which must still be valid
-// when the session is made; nil for every other sign-in.
-func (d Deps) issueSessionResponse(w http.ResponseWriter, r *http.Request, principalID uuid.UUID, method identity.SignInMethod, issuer *uuid.UUID) {
-	expires, err := d.startSession(w, r, principalID, method, issuer)
-	if errors.Is(err, identity.ErrIssuerRevoked) {
+// from names what the sign-in presented when it must still be valid as the
+// session is made: the token of a token exchange, the passkey of a passkey
+// sign-in. nil for every other sign-in.
+func (d Deps) issueSessionResponse(w http.ResponseWriter, r *http.Request, principalID uuid.UUID, method identity.SignInMethod, from *sessionSource) {
+	expires, err := d.startSession(w, r, principalID, method, from)
+	if errors.Is(err, identity.ErrIssuerRevoked) || errors.Is(err, identity.ErrPasskeyFailed) {
 		writeError(w, http.StatusUnauthorized, "unauthorized", "that token is not valid")
 		return
 	}
@@ -290,15 +291,25 @@ func (d Deps) issueSessionResponse(w http.ResponseWriter, r *http.Request, princ
 // copied it before is the reason someone signs in again. Every sign-in goes
 // through here (password, directory, token, first-run setup, OIDC), so they
 // all behave the same.
-func (d Deps) startSession(w http.ResponseWriter, r *http.Request, principalID uuid.UUID, method identity.SignInMethod, issuer *uuid.UUID) (time.Time, error) {
+// sessionSource is what a sign-in presented that a revoke-everything reset
+// could take away while the session is being made (docs/adr/0046).
+type sessionSource struct {
+	token   *uuid.UUID
+	passkey []byte
+}
+
+func (d Deps) startSession(w http.ResponseWriter, r *http.Request, principalID uuid.UUID, method identity.SignInMethod, from *sessionSource) (time.Time, error) {
 	var (
 		token string
 		cred  identity.ClientCredential
 		err   error
 	)
-	if issuer != nil {
-		token, cred, err = identity.IssueSessionFromToken(r.Context(), d.Pool, principalID, *issuer)
-	} else {
+	switch {
+	case from != nil && from.token != nil:
+		token, cred, err = identity.IssueSessionFromToken(r.Context(), d.Pool, principalID, *from.token)
+	case from != nil && from.passkey != nil:
+		token, cred, err = identity.IssueSessionFromPasskey(r.Context(), d.Pool, principalID, from.passkey)
+	default:
 		token, cred, err = identity.IssueSession(r.Context(), d.Pool, principalID, method)
 	}
 	if err != nil {
@@ -573,7 +584,7 @@ func (d Deps) signInWithToken(w http.ResponseWriter, r *http.Request) {
 	// It is recorded as a token sign-in: it works like any session but does
 	// not pass the checks that need the person themselves (docs/adr/0046),
 	// because whoever holds the token, an agent included, can make one.
-	d.issueSessionResponse(w, r, cred.PrincipalID, identity.SignInToken, &cred.ID)
+	d.issueSessionResponse(w, r, cred.PrincipalID, identity.SignInToken, &sessionSource{token: &cred.ID})
 }
 
 // ---------------------------------------------------------------------------

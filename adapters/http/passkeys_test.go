@@ -12,7 +12,7 @@ import (
 	"github.com/koduj-dev/context-commander/internal/ratelimit"
 )
 
-const httpPasskeyOrigin = "https://cc.example.test"
+const httpPasskeyOrigin = "https://cc.example.test" //nolint:gosec // G101: an origin, not a credential
 
 func newPasskeyFixture(t *testing.T) *fixture {
 	t.Helper()

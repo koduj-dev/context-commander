@@ -39,7 +39,21 @@ var (
 	ErrPasskeyRegistration = errors.New("identity: the passkey could not be registered")
 	// ErrPasskeyExists: this device already holds a passkey here.
 	ErrPasskeyExists = errors.New("identity: this passkey is already registered")
+	// ErrPasskeyBusy: too many sign-ins or registrations are waiting for an
+	// answer right now. A client retries in a moment.
+	ErrPasskeyBusy = errors.New("identity: too many passkey ceremonies in progress; retry shortly")
 )
+
+// MaxOpenLoginCeremonies bounds the challenges waiting for an answer across
+// the installation. Beginning a sign-in needs no credential and writes a
+// row, and behind a local proxy without --trusted-proxies there is no
+// per-address limit, so without a cap anyone could fill the table. Ten
+// thousand open sign-ins in five minutes is far beyond any real team.
+const MaxOpenLoginCeremonies = 10000
+
+// maxOpenRegistrations bounds the registrations one principal can have
+// waiting, so begin cannot be used to grow the table either.
+const maxOpenRegistrations = 5
 
 // passkeyCeremonyLifetime bounds how long a challenge can be answered. Long
 // enough to find a phone and touch a key; the browser's own timeout is the
@@ -66,6 +80,9 @@ type Passkeys struct {
 	wa   *webauthn.WebAuthn
 	// RPID is the host passkeys are bound to.
 	RPID string
+	// MaxOpenLogins is the cap on sign-in challenges waiting for an answer;
+	// MaxOpenLoginCeremonies unless a test lowers it.
+	MaxOpenLogins int
 }
 
 // NewPasskeys configures passkeys for the installation at cfg.PublicURL.
@@ -104,7 +121,7 @@ func NewPasskeys(pool *db.Pool, cfg PasskeyConfig) (*Passkeys, error) {
 	if err != nil {
 		return nil, fmt.Errorf("identity: passkeys: %w", err)
 	}
-	return &Passkeys{pool: pool, wa: wa, RPID: u.Hostname()}, nil
+	return &Passkeys{pool: pool, wa: wa, RPID: u.Hostname(), MaxOpenLogins: MaxOpenLoginCeremonies}, nil
 }
 
 // Passkey is one registered passkey, as its owner sees it.
@@ -160,9 +177,21 @@ func loadPasskeyUser(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (passkeyU
 
 // startCeremony stores a challenge and returns its id. Expired ceremonies
 // are swept on the way, so the table holds only what can still be answered.
-func startCeremony(ctx context.Context, tx pgx.Tx, kind string, principalID *uuid.UUID, s *webauthn.SessionData) (uuid.UUID, error) {
+func startCeremony(ctx context.Context, tx pgx.Tx, kind string, principalID *uuid.UUID, limit int, s *webauthn.SessionData) (uuid.UUID, error) {
 	if _, err := tx.Exec(ctx, `DELETE FROM passkey_ceremonies WHERE expires_at < now()`); err != nil {
 		return uuid.Nil, err
+	}
+	// Counted up to the limit only, so the check costs the same however
+	// full the table is.
+	var open int
+	if err := tx.QueryRow(ctx,
+		`SELECT count(*) FROM (SELECT 1 FROM passkey_ceremonies
+		  WHERE kind = $1 AND principal_id IS NOT DISTINCT FROM $2 LIMIT $3) c`,
+		kind, principalID, limit).Scan(&open); err != nil {
+		return uuid.Nil, err
+	}
+	if open >= limit {
+		return uuid.Nil, ErrPasskeyBusy
 	}
 	raw, err := json.Marshal(s)
 	if err != nil {
@@ -226,7 +255,7 @@ func (p *Passkeys) BeginLogin(ctx context.Context) (uuid.UUID, *protocol.Credent
 	}
 	var id uuid.UUID
 	err = db.WithoutPrincipal(ctx, p.pool, func(tx pgx.Tx) error {
-		id, err = startCeremony(ctx, tx, "login", nil, s)
+		id, err = startCeremony(ctx, tx, "login", nil, p.MaxOpenLogins, s)
 		return err
 	})
 	if err != nil {
@@ -236,20 +265,21 @@ func (p *Passkeys) BeginLogin(ctx context.Context) (uuid.UUID, *protocol.Credent
 }
 
 // FinishLogin verifies the device's answer to ceremony and returns the
-// principal it signs in. Every failure is ErrPasskeyFailed; detail, for the
+// principal it signs in and the passkey that did it, which the session is
+// issued against (IssueSessionFromPasskey). Every failure is ErrPasskeyFailed; detail, for the
 // log only, says which.
-func (p *Passkeys) FinishLogin(ctx context.Context, ceremony uuid.UUID, response []byte) (principal Principal, detail string, err error) {
+func (p *Passkeys) FinishLogin(ctx context.Context, ceremony uuid.UUID, response []byte) (principal Principal, credentialID []byte, detail string, err error) {
 	// Spent before anything else, so even a malformed answer uses it up.
 	s, ok, err := p.spend(ctx, ceremony, "login", nil)
 	if err != nil {
-		return Principal{}, "", fmt.Errorf("identity: finish passkey login: %w", err)
+		return Principal{}, nil, "", fmt.Errorf("identity: finish passkey login: %w", err)
 	}
 	if !ok {
-		return Principal{}, "no such ceremony, or it expired or was spent", ErrPasskeyFailed
+		return Principal{}, nil, "no such ceremony, or it expired or was spent", ErrPasskeyFailed
 	}
 	parsed, perr := protocol.ParseCredentialRequestResponseBytes(response)
 	if perr != nil {
-		return Principal{}, "malformed response: " + perr.Error(), ErrPasskeyFailed
+		return Principal{}, nil, "malformed response: " + perr.Error(), ErrPasskeyFailed
 	}
 	store := NewStore()
 	err = db.WithoutPrincipal(ctx, p.pool, func(tx pgx.Tx) error {
@@ -287,6 +317,7 @@ func (p *Passkeys) FinishLogin(ctx context.Context, ceremony uuid.UUID, response
 			detail = "credential is not this user's"
 			return ErrPasskeyFailed
 		}
+		credentialID = cred.ID
 		principal, err = store.PrincipalForUser(ctx, tx, userID)
 		if errors.Is(err, ErrNotFound) {
 			detail = "user has no principal"
@@ -295,12 +326,12 @@ func (p *Passkeys) FinishLogin(ctx context.Context, ceremony uuid.UUID, response
 		return err
 	})
 	if errors.Is(err, ErrPasskeyFailed) {
-		return Principal{}, detail, ErrPasskeyFailed
+		return Principal{}, nil, detail, ErrPasskeyFailed
 	}
 	if err != nil {
-		return Principal{}, "", fmt.Errorf("identity: finish passkey login: %w", err)
+		return Principal{}, nil, "", fmt.Errorf("identity: finish passkey login: %w", err)
 	}
-	return principal, "", nil
+	return principal, credentialID, "", nil
 }
 
 // requirePersonUser resolves the user behind principalID and checks the
@@ -350,7 +381,7 @@ func (p *Passkeys) BeginRegistration(ctx context.Context, principalID uuid.UUID,
 		if err != nil {
 			return err
 		}
-		id, err = startCeremony(ctx, tx, "register", &principalID, s)
+		id, err = startCeremony(ctx, tx, "register", &principalID, maxOpenRegistrations, s)
 		return err
 	})
 	if err != nil {
@@ -388,6 +419,15 @@ func (p *Passkeys) FinishRegistration(ctx context.Context, principalID uuid.UUID
 		if err := requireActiveIssuer(ctx, tx, principalID, clientID); err != nil {
 			return err
 		}
+		// Counted again here, under the lock: several registrations begun
+		// at nineteen would otherwise all finish.
+		var have int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM passkeys WHERE user_id = $1`, userID).Scan(&have); err != nil {
+			return err
+		}
+		if have >= maxPasskeysPerUser {
+			return fmt.Errorf("%w: at most %d passkeys per account", ErrPasskeyRegistration, maxPasskeysPerUser)
+		}
 		user, err := loadPasskeyUser(ctx, tx, userID)
 		if err != nil {
 			return err
@@ -395,6 +435,11 @@ func (p *Passkeys) FinishRegistration(ctx context.Context, principalID uuid.UUID
 		cred, err := p.wa.CreateCredential(user, s, parsed)
 		if err != nil {
 			return fmt.Errorf("%w: %v", ErrPasskeyRegistration, err)
+		}
+		// What the table accepts, checked here so a strange authenticator
+		// gets a refusal rather than a constraint error.
+		if len(cred.ID) < 16 || len(cred.ID) > 1023 {
+			return fmt.Errorf("%w: credential id of %d bytes", ErrPasskeyRegistration, len(cred.ID))
 		}
 		raw, err := json.Marshal(cred)
 		if err != nil {

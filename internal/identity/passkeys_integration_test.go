@@ -16,7 +16,7 @@ import (
 	"github.com/koduj-dev/context-commander/internal/identity/passkeytest"
 )
 
-const passkeyOrigin = "https://cc.example.test"
+const passkeyOrigin = "https://cc.example.test" //nolint:gosec // G101: an origin, not a credential
 
 type passkeyFixture struct {
 	t        *testing.T
@@ -82,7 +82,8 @@ func (f *passkeyFixture) tryRegister(dev *passkeytest.Authenticator, principal u
 func (f *passkeyFixture) login(dev *passkeytest.Authenticator) (identity.Principal, string, error) {
 	f.t.Helper()
 	ceremony, answer := f.answer(dev)
-	return f.passkeys.FinishLogin(f.ctx, ceremony, answer)
+	p, _, detail, err := f.passkeys.FinishLogin(f.ctx, ceremony, answer)
+	return p, detail, err
 }
 
 func (f *passkeyFixture) answer(dev *passkeytest.Authenticator) (uuid.UUID, []byte) {
@@ -164,20 +165,20 @@ func TestPasskeys(t *testing.T) {
 
 	t.Run("an answer is good once", func(t *testing.T) {
 		ceremony, answer := f.answer(dev)
-		if _, _, err := f.passkeys.FinishLogin(f.ctx, ceremony, answer); err != nil {
+		if _, _, _, err := f.passkeys.FinishLogin(f.ctx, ceremony, answer); err != nil {
 			t.Fatalf("first use: %v", err)
 		}
-		if _, detail, err := f.passkeys.FinishLogin(f.ctx, ceremony, answer); !errors.Is(err, identity.ErrPasskeyFailed) || !strings.Contains(detail, "no such ceremony") {
+		if _, _, detail, err := f.passkeys.FinishLogin(f.ctx, ceremony, answer); !errors.Is(err, identity.ErrPasskeyFailed) || !strings.Contains(detail, "no such ceremony") {
 			t.Errorf("replay: %v (%s), want ErrPasskeyFailed for a spent ceremony", err, detail)
 		}
 	})
 
 	t.Run("a malformed answer still spends the challenge", func(t *testing.T) {
 		ceremony, answer := f.answer(dev)
-		if _, _, err := f.passkeys.FinishLogin(f.ctx, ceremony, []byte(`{"id":"nonsense"}`)); !errors.Is(err, identity.ErrPasskeyFailed) {
+		if _, _, _, err := f.passkeys.FinishLogin(f.ctx, ceremony, []byte(`{"id":"nonsense"}`)); !errors.Is(err, identity.ErrPasskeyFailed) {
 			t.Fatalf("malformed: %v", err)
 		}
-		if _, _, err := f.passkeys.FinishLogin(f.ctx, ceremony, answer); !errors.Is(err, identity.ErrPasskeyFailed) {
+		if _, _, _, err := f.passkeys.FinishLogin(f.ctx, ceremony, answer); !errors.Is(err, identity.ErrPasskeyFailed) {
 			t.Errorf("a good answer after a bad one on the same challenge: %v", err)
 		}
 	})
@@ -190,7 +191,7 @@ func TestPasskeys(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if _, detail, err := f.passkeys.FinishLogin(f.ctx, ceremony, answer); !errors.Is(err, identity.ErrPasskeyFailed) || !strings.Contains(detail, "no such ceremony") {
+		if _, _, detail, err := f.passkeys.FinishLogin(f.ctx, ceremony, answer); !errors.Is(err, identity.ErrPasskeyFailed) || !strings.Contains(detail, "no such ceremony") {
 			t.Errorf("expired: %v (%s)", err, detail)
 		}
 	})
@@ -201,7 +202,7 @@ func TestPasskeys(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := f.passkeys.FinishLogin(f.ctx, other, answer); !errors.Is(err, identity.ErrPasskeyFailed) {
+		if _, _, _, err := f.passkeys.FinishLogin(f.ctx, other, answer); !errors.Is(err, identity.ErrPasskeyFailed) {
 			t.Errorf("crossed challenge: %v", err)
 		}
 	})
@@ -280,6 +281,114 @@ func TestPasskeys(t *testing.T) {
 			if _, err := f.tryRegister(passkeytest.New(passkeyOrigin), alice, aliceSession, name); !errors.Is(err, identity.ErrPasskeyName) {
 				t.Errorf("name %q: %v", name, err)
 			}
+		}
+	})
+
+	t.Run("an answer claiming another account does not verify", func(t *testing.T) {
+		bobID := uuid.Nil
+		if err := db.WithoutPrincipal(f.ctx, f.owner, func(tx pgx.Tx) error {
+			return tx.QueryRow(f.ctx, `SELECT user_id FROM principals WHERE id = $1`, bob).Scan(&bobID)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		dev.UserHandle = bobID[:]
+		defer func() { dev.UserHandle = nil }()
+		if p, _, err := f.login(dev); !errors.Is(err, identity.ErrPasskeyFailed) {
+			t.Errorf("alice's passkey under bob's handle: signed in as %v, err %v", p.ID, err)
+		}
+	})
+
+	t.Run("registration needs the device to verify the person, on this site", func(t *testing.T) {
+		for name, tweak := range map[string]func(*passkeytest.Authenticator){
+			"no user verification": func(a *passkeytest.Authenticator) { a.SkipUserVerification = true },
+			"another origin":       func(a *passkeytest.Authenticator) { a.Origin = "https://phish.example" },
+			"another site":         func(a *passkeytest.Authenticator) { a.RPID = "phish.example" },
+		} {
+			bad := passkeytest.New(passkeyOrigin)
+			tweak(bad)
+			if _, err := f.tryRegister(bad, alice, aliceSession, name); !errors.Is(err, identity.ErrPasskeyRegistration) {
+				t.Errorf("%s: %v, want ErrPasskeyRegistration", name, err)
+			}
+		}
+	})
+
+	t.Run("a failed registration spends its challenge", func(t *testing.T) {
+		ceremony, creation, err := f.passkeys.BeginRegistration(f.ctx, alice, aliceSession)
+		if err != nil {
+			t.Fatal(err)
+		}
+		good, _ := passkeytest.New(passkeyOrigin).Create(mustMarshal(t, creation))
+		if _, err := f.passkeys.FinishRegistration(f.ctx, alice, aliceSession, ceremony, "x", []byte(`{}`)); !errors.Is(err, identity.ErrPasskeyRegistration) {
+			t.Fatalf("malformed: %v", err)
+		}
+		if _, err := f.passkeys.FinishRegistration(f.ctx, alice, aliceSession, ceremony, "x", good); !errors.Is(err, identity.ErrPasskeyRegistration) {
+			t.Errorf("a good answer after a failed one on the same challenge: %v", err)
+		}
+	})
+
+	t.Run("open challenges are capped", func(t *testing.T) {
+		f.passkeys.MaxOpenLogins = 2
+		defer func() { f.passkeys.MaxOpenLogins = identity.MaxOpenLoginCeremonies }()
+		if err := db.WithoutPrincipal(f.ctx, f.owner, func(tx pgx.Tx) error {
+			_, err := tx.Exec(f.ctx, `DELETE FROM passkey_ceremonies`)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < 2; i++ {
+			if _, _, err := f.passkeys.BeginLogin(f.ctx); err != nil {
+				t.Fatalf("login %d: %v", i, err)
+			}
+		}
+		if _, _, err := f.passkeys.BeginLogin(f.ctx); !errors.Is(err, identity.ErrPasskeyBusy) {
+			t.Errorf("a third open sign-in: %v, want ErrPasskeyBusy", err)
+		}
+		carol := seedUserWithPassword(t, f.ctx, f.owner, "pk-carol@example.test", "correct horse battery staple")
+		carolSession := f.session(carol, identity.SignInPassword)
+		for i := 0; i < 5; i++ {
+			if _, _, err := f.passkeys.BeginRegistration(f.ctx, carol, carolSession); err != nil {
+				t.Fatalf("registration %d: %v", i, err)
+			}
+		}
+		if _, _, err := f.passkeys.BeginRegistration(f.ctx, carol, carolSession); !errors.Is(err, identity.ErrPasskeyBusy) {
+			t.Errorf("a sixth open registration: %v, want ErrPasskeyBusy", err)
+		}
+	})
+
+	t.Run("a session is not issued for a passkey removed after it verified", func(t *testing.T) {
+		gone, k := f.register(alice, aliceSession, "about to go")
+		if err := identity.DeletePasskey(f.ctx, f.app, alice, aliceSession, k.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := identity.IssueSessionFromPasskey(f.ctx, f.app, alice, gone.CredentialID()); !errors.Is(err, identity.ErrPasskeyFailed) {
+			t.Errorf("session for a removed passkey: %v", err)
+		}
+	})
+
+	t.Run("twenty passkeys at most, counted when each is finished", func(t *testing.T) {
+		dave := seedUserWithPassword(t, f.ctx, f.owner, "pk-dave@example.test", "correct horse battery staple")
+		daveSession := f.session(dave, identity.SignInPassword)
+		for i := 0; i < 19; i++ {
+			f.register(dave, daveSession, "key")
+		}
+		type pending struct {
+			ceremony uuid.UUID
+			answer   []byte
+		}
+		var two []pending
+		for i := 0; i < 2; i++ {
+			c, creation, err := f.passkeys.BeginRegistration(f.ctx, dave, daveSession)
+			if err != nil {
+				t.Fatal(err)
+			}
+			a, _ := passkeytest.New(passkeyOrigin).Create(mustMarshal(t, creation))
+			two = append(two, pending{c, a})
+		}
+		if _, err := f.passkeys.FinishRegistration(f.ctx, dave, daveSession, two[0].ceremony, "twentieth", two[0].answer); err != nil {
+			t.Fatalf("the twentieth: %v", err)
+		}
+		if _, err := f.passkeys.FinishRegistration(f.ctx, dave, daveSession, two[1].ceremony, "twenty-first", two[1].answer); !errors.Is(err, identity.ErrPasskeyRegistration) {
+			t.Errorf("the twenty-first: %v", err)
 		}
 	})
 

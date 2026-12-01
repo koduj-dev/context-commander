@@ -135,18 +135,43 @@ func IssueSession(ctx context.Context, pool *db.Pool, principalID uuid.UUID, met
 // issuer, must still be valid when the session is made, so a reset that
 // revokes the token does not leave a session it started a moment before.
 func IssueSessionFromToken(ctx context.Context, pool *db.Pool, principalID uuid.UUID, issuer uuid.UUID) (string, ClientCredential, error) {
-	return issueSession(ctx, pool, principalID, SignInToken, &issuer)
+	return issueSession(ctx, pool, principalID, SignInToken, func(ctx context.Context, tx pgx.Tx) error {
+		return requireActiveIssuer(ctx, tx, principalID, &issuer)
+	})
 }
 
-func issueSession(ctx context.Context, pool *db.Pool, principalID uuid.UUID, method SignInMethod, issuer *uuid.UUID) (token string, cred ClientCredential, err error) {
+// IssueSessionFromPasskey is IssueSession for a passkey sign-in: the
+// passkey must still exist when the session is made, so a reset that
+// removes it a moment after it verified does not leave a session behind.
+func IssueSessionFromPasskey(ctx context.Context, pool *db.Pool, principalID uuid.UUID, credentialID []byte) (string, ClientCredential, error) {
+	return issueSession(ctx, pool, principalID, SignInPasskey, func(ctx context.Context, tx pgx.Tx) error {
+		if err := lockCredentials(ctx, tx, principalID); err != nil {
+			return err
+		}
+		var ok bool
+		if err := tx.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM passkeys k JOIN principals p ON p.user_id = k.user_id
+			                WHERE p.id = $1 AND k.credential_id = $2)`, principalID, credentialID).Scan(&ok); err != nil {
+			return err
+		}
+		if !ok {
+			return ErrPasskeyFailed
+		}
+		return nil
+	})
+}
+
+// issueSession makes the session. check, when set, runs first in the same
+// transaction and refuses by returning an error.
+func issueSession(ctx context.Context, pool *db.Pool, principalID uuid.UUID, method SignInMethod, check func(context.Context, pgx.Tx) error) (token string, cred ClientCredential, err error) {
 	if method != SignInToken && !method.ProvesPerson() {
 		return "", ClientCredential{}, fmt.Errorf("identity: issue session: unknown sign-in method %q", method)
 	}
 	expiresAt := time.Now().Add(SessionLifetime)
 	store := NewStore()
 	err = db.WithoutPrincipal(ctx, pool, func(tx pgx.Tx) error {
-		if issuer != nil {
-			if err := requireActiveIssuer(ctx, tx, principalID, issuer); err != nil {
+		if check != nil {
+			if err := check(ctx, tx); err != nil {
 				return err
 			}
 		}

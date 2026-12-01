@@ -36,6 +36,9 @@ CREATE TABLE passkey_ceremonies (
   CHECK ((kind = 'register') = (principal_id IS NOT NULL))
 );
 CREATE INDEX passkey_ceremonies_expires_idx ON passkey_ceremonies (expires_at);
+-- Beginning a ceremony counts the open ones of its kind (and principal) to
+-- cap them; this keeps that count an index scan.
+CREATE INDEX passkey_ceremonies_kind_idx ON passkey_ceremonies (kind, principal_id);
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON passkeys TO cc_app;
 GRANT SELECT, INSERT, DELETE ON passkey_ceremonies TO cc_app;

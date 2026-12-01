@@ -63,6 +63,10 @@ func (d Deps) beginPasskeySignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, assertion, err := d.Passkeys.BeginLogin(r.Context())
+	if errors.Is(err, identity.ErrPasskeyBusy) {
+		writePasskeyError(w, r, err)
+		return
+	}
 	if err != nil {
 		internalError(w, r, err, "could not start a passkey sign-in")
 		return
@@ -83,7 +87,7 @@ func (d Deps) finishPasskeySignIn(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", "ceremony and credential are required")
 		return
 	}
-	principal, detail, err := d.Passkeys.FinishLogin(r.Context(), ceremony, req.Credential)
+	principal, credentialID, detail, err := d.Passkeys.FinishLogin(r.Context(), ceremony, req.Credential)
 	if errors.Is(err, identity.ErrPasskeyFailed) {
 		slog.InfoContext(r.Context(), "passkey sign-in failed", "detail", detail,
 			"request_id", middleware.GetReqID(r.Context()))
@@ -95,7 +99,7 @@ func (d Deps) finishPasskeySignIn(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err, "could not complete the passkey sign-in")
 		return
 	}
-	d.issueSessionResponse(w, r, principal.ID, identity.SignInPasskey, nil)
+	d.issueSessionResponse(w, r, principal.ID, identity.SignInPasskey, &sessionSource{passkey: credentialID})
 }
 
 func writePasskeyError(w http.ResponseWriter, r *http.Request, err error) {
@@ -110,6 +114,9 @@ func writePasskeyError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusBadRequest, "passkey_failed", identity.ErrPasskeyRegistration.Error())
 	case errors.Is(err, identity.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "no such passkey")
+	case errors.Is(err, identity.ErrPasskeyBusy):
+		w.Header().Set("Retry-After", "5")
+		writeError(w, http.StatusServiceUnavailable, "overloaded", identity.ErrPasskeyBusy.Error())
 	case errors.Is(err, identity.ErrIssuerRevoked):
 		writeError(w, http.StatusUnauthorized, "unauthorized", identity.ErrIssuerRevoked.Error())
 	default:

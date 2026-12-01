@@ -38,6 +38,9 @@ type Authenticator struct {
 	// Counter is the signature counter the next answer carries. Real
 	// passkeys often keep it at 0; a test sets it to play a cloned key.
 	Counter uint32
+	// UserHandle overrides the account the answer claims to be for; empty
+	// sends the one the passkey was created for.
+	UserHandle []byte
 
 	key          *ecdsa.PrivateKey
 	credentialID []byte
@@ -135,8 +138,8 @@ func (a *Authenticator) Create(rawOptions []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	attested := make([]byte, 16) // AAGUID: none
-	attested = binary.BigEndian.AppendUint16(attested, uint16(len(a.credentialID)))
+	attested := make([]byte, 16)                                                    // AAGUID: none
+	attested = binary.BigEndian.AppendUint16(attested, uint16(len(a.credentialID))) //nolint:gosec // G115: always 32 bytes
 	attested = append(attested, a.credentialID...)
 	attested = append(attested, cose...)
 
@@ -156,6 +159,13 @@ func (a *Authenticator) Create(rawOptions []byte) ([]byte, error) {
 			"transports":        []string{"internal"},
 		},
 	})
+}
+
+func (a *Authenticator) handle() []byte {
+	if a.UserHandle != nil {
+		return a.UserHandle
+	}
+	return a.userHandle
 }
 
 // Get answers request options (what POST /v1/auth/passkey/begin returns as
@@ -181,7 +191,7 @@ func (a *Authenticator) Get(rawOptions []byte) ([]byte, error) {
 			"clientDataJSON":    b64.EncodeToString(cd),
 			"authenticatorData": b64.EncodeToString(authData),
 			"signature":         b64.EncodeToString(sig),
-			"userHandle":        b64.EncodeToString(a.userHandle),
+			"userHandle":        b64.EncodeToString(a.handle()),
 		},
 	})
 }
