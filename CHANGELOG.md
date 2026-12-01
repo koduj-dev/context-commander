@@ -6,20 +6,52 @@ All notable changes to Context Commander are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.7] — 2026-12-01
+
+The memories-never-disappear release, and a security release: every edit
+keeps the version it replaced, every replacement says why, decisions change
+only when a person accepts, and a personal agent's or a service's token
+can no longer pass for a person. Every installation of beta.6 or earlier
+should upgrade.
+
+### Upgrading
+
+- **Migrations 000053 and 000054.** Package installations apply them with
+  `ccd-migrate.service` before the server starts. If you run migrations by
+  hand, run `ccd migrate` with the owner's URL before starting the new
+  server.
+  - 000053 adds memory versions and the lineage table, backfills a lineage
+    row for every memory that already had `superseded_by`, and takes the
+    `DELETE` grant on `memories` from the server's role.
+  - 000054 revokes every `session` credential with no expiry or one more
+    than 13 hours after it was made (a sign-in lasts 12), and every `agent`
+    credential that is not a personal agent. A hand-minted session with a
+    shorter expiry is not caught, but it expires within 13 hours. A person
+    who minted such a token by hand issues a plain token instead.
+- **API changes for scripts.** `DELETE …/memories/{id}` is gone, and
+  `POST …/memories/{id}/status` no longer takes `superseded_by`; use
+  `POST …/memories/{id}/supersede` with a `reason`. `POST /v1/me/tokens`
+  refuses `client_type` `session` and `agent`.
+
 ### Security
 
-- **No token can pass for a person any more.** The checks that let only a
-  person in the interface do something trust credentials of type
-  `session`. The checks cover approving a skill, deleting an account or a
-  project, deciding about a memory, and creating a personal agent.
+- **An agent's or a service's token can no longer pass for a person.** The
+  checks that let only a person in the interface do something trust
+  credentials of type `session`. They cover approving a skill, deleting an
+  account or a project, deciding about a memory, and creating a personal
+  agent.
   - `POST /v1/me/tokens` and the administrators' token endpoint accepted
     `client_type: "session"`, so any token holder, an agent included, could
     mint itself such a credential, even one that never expired. Both now
     refuse `session` and `agent`.
   - `POST /v1/auth/token` exchanged an agent's or a service principal's
     token for a real session. It now accepts only a person's own token.
-  - Migration 000054 revokes every credential that could have been minted
-    that way.
+  - Migration 000054 revokes such credentials (see Upgrading for exactly
+    which).
+  - Still open: a person's own plain token can still be exchanged for a
+    session. An agent given such a token, rather than a personal agent,
+    can still act as that person. Give agents personal agents, not your own
+    tokens.
 - **Go 1.27.4.** Releases were built with Go 1.27.0 and carried twelve
   standard-library vulnerabilities in `net/http`, HTTP/2, `crypto/tls`,
   `crypto/x509` and `net/textproto`, all reachable from the server.
@@ -1931,7 +1963,8 @@ database forward. Install it as described in
   by `Create`/`Delete` (`internal/secrets/reference.go`,
   `internal/secrets/service.go`).
 
-[Unreleased]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.6...HEAD
+[Unreleased]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.7...HEAD
+[0.1.0-beta.7]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.6...v0.1.0-beta.7
 [0.1.0-beta.6]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.5...v0.1.0-beta.6
 [0.1.0-beta.5]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.4...v0.1.0-beta.5
 [0.1.0-beta.4]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.3...v0.1.0-beta.4
