@@ -58,7 +58,7 @@ func (d Deps) issueToken(w http.ResponseWriter, r *http.Request) {
 	var cred identity.ClientCredential
 	err := db.WithPrincipal(r.Context(), d.Pool, db.Principal{ID: principalID}, func(tx pgx.Tx) error {
 		var err error
-		token, cred, err = identity.NewStore().IssueCredential(r.Context(), tx, principalID, req.ClientType, expiresAt)
+		token, cred, err = identity.NewStore().IssueToken(r.Context(), tx, principalID, req.ClientType, expiresAt)
 		return err
 	})
 	if err != nil {

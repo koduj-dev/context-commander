@@ -365,7 +365,7 @@ func issueTokenForUserEmail(ctx context.Context, pool *db.Pool, email, clientTyp
 		}
 
 		var err error
-		token, _, err = store.IssueCredential(ctx, tx, principalID, clientType, expiresAt)
+		token, _, err = store.IssueToken(ctx, tx, principalID, clientType, expiresAt)
 		return err
 	})
 	return token, err
