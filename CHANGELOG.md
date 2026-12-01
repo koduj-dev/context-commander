@@ -6,6 +6,12 @@ All notable changes to Context Commander are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.8] — 2026-12-01
+
+The passkeys release, and a security release: only a person who signed in
+can approve, and a session exchanged for a token no longer passes for one.
+Every installation of beta.7 or earlier should upgrade.
+
 ### Security
 
 - **Only a sign-in passes for a person.** Approving a skill, accepting an
@@ -46,11 +52,19 @@ All notable changes to Context Commander are documented here. The format follows
 
 ### Upgrading
 
-- **Migration 000055** adds the sign-in method to sessions. Sessions that
-  exist when it runs have none, so everyone signs in again before they can
-  approve anything; reading and editing keep working.
+- **Migrations 000055 and 000056.** Package installations apply them with
+  `ccd-migrate.service` before the server starts. If you run migrations by
+  hand, run `ccd migrate` with the owner's URL before starting the new
+  server.
+  - 000055 adds the sign-in method to sessions. Sessions that exist when it
+    runs have none, so everyone signs in again before they can approve
+    anything; reading and editing keep working.
+  - 000056 adds the passkey tables.
 - If you reach the interface only with the token `ccd bootstrap` printed,
   run `ccd user set-password` once.
+- **To turn passkeys on**, set `CC_PUBLIC_URL` in `ccd.env` to the address
+  people open (https, or `http://localhost`) and restart the server. Without
+  it the sign-in screen offers no passkey.
 
 ## [0.1.0-beta.7] — 2026-12-01
 
