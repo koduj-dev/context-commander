@@ -171,6 +171,14 @@ then limited per client, read from the proxy's `X-Forwarded-For`. The proxy
 must overwrite or append to that header, never pass a client's copy through
 unchanged. nginx's `$proxy_add_x_forwarded_for` appends, which is right.
 
+**Passkeys.** Set `CC_PUBLIC_URL` in `ccd.env` to the address people open,
+for example `CC_PUBLIC_URL=https://cc.example.com`, and restart. People can
+then add a passkey under *Preferences* and sign in with it. A browser binds
+a passkey to that host, so passkeys need the exact address, over https
+(plain http works only for `localhost`). If the address changes, passkeys
+made for the old one stop working and people add new ones. See
+[ADR 0047](adr/0047-passkeys.md).
+
 A reverse proxy must not buffer the board streams
 (`/v1/projects/{namespace}/{slug}/plans/events` and `/v1/me/presence/events`,
 Server-Sent Events): a buffered event waits in the proxy until the stream

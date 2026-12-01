@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { ApiError, api, type AuthMethod, type Me } from "../lib/api";
+import { getPasskey } from "../lib/webauthn";
 
 /**
  * Who is signed in, and how anyone can become signed in.
@@ -45,6 +46,7 @@ type AuthState = {
   retry: () => void;
   signInWithPassword: (email: string, password: string) => Promise<void>;
   signInWithToken: (token: string) => Promise<void>;
+  signInWithPasskey: () => Promise<void>;
   completeSetup: (
     code: string,
     email: string,
@@ -124,6 +126,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [afterCredential],
   );
 
+  // The device is asked between the two requests; cancelling there throws
+  // the browser's NotAllowedError, which the caller tells apart.
+  const signInWithPasskey = useCallback(async () => {
+    const { ceremony, options } = await api.passkeySignInBegin();
+    const credential = await getPasskey(options);
+    await api.passkeySignInFinish(ceremony, credential);
+    await afterCredential();
+  }, [afterCredential]);
+
   const completeSetup = useCallback(
     async (code: string, email: string, displayName: string, password: string) => {
       await api.completeSetup(code, email, displayName, password);
@@ -156,6 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       retry,
       signInWithPassword,
       signInWithToken,
+      signInWithPasskey,
       completeSetup,
       signOut,
     }),
@@ -168,6 +180,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       retry,
       signInWithPassword,
       signInWithToken,
+      signInWithPasskey,
       completeSetup,
       signOut,
     ],

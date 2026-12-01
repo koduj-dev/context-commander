@@ -90,7 +90,9 @@ describe("an administrator resetting a password", () => {
   it("can revoke them all, and says how many", async () => {
     const calls = renderPeople(3);
     await reset("Revoke them all");
-    expect(await screen.findByText(/3 sessions, tokens and agents were revoked/)).toBeTruthy();
+    expect(
+      await screen.findByText(/3 sessions, tokens, agents and passkeys were revoked/),
+    ).toBeTruthy();
     await waitFor(() =>
       expect(
         JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}").revoke_credentials,

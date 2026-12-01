@@ -106,6 +106,9 @@ export const en = {
   "update.notes": "Release notes",
   "auth.tokenSessionNote":
     "You signed in with an access token. You can read and edit, but approving, accepting and deleting need you signed in with a password, a passkey or single sign-on, because anything holding your token could make this session.",
+  "auth.withPasskey": "Sign in with a passkey",
+  "auth.passkeyFailed":
+    "That passkey could not be used to sign in. Try again, or use another way in.",
   "account.password": "Password",
   "account.passwordLead":
     "Used to sign in to this interface. Agents and the CLI use access tokens instead, which are managed separately.",
@@ -120,6 +123,19 @@ export const en = {
   "account.noPasswordYet": "This account has no password yet. Set one to sign in with it as well.",
   "account.firstPasswordNeedsPerson":
     "This account has no password, and you signed in with an access token. A first password needs you signed in with single sign-on or a passkey, because anything holding your token could set it. Ask an administrator to set one for you. An operator can also run ccd user set-password on the server.",
+  "account.passkeys": "Passkeys",
+  "account.passkeysLead":
+    "Sign in with your fingerprint, face or a PIN on your device instead of a password. Only a public key is kept here.",
+  "account.noPasskeys": "No passkeys yet",
+  "account.passkeyName": "Passkey name",
+  "account.passkeyNamePlaceholder": "e.g. Work laptop",
+  "account.passkeySynced": "synced",
+  "account.passkeyAdded": "Added {when}",
+  "account.removePasskey": "Remove",
+  "account.addPasskey": "Add a passkey",
+  "account.passkeysUnsupported": "This browser cannot use passkeys.",
+  "account.passkeysNeedPerson":
+    "Adding or removing a passkey needs you signed in with a password, a passkey or single sign-on, not an access token.",
 
   "account.sessions": "Sessions",
   "account.sessionsLead":
@@ -420,9 +436,9 @@ export const en = {
   "admin.resetKeepAccess": "Keep them",
   "admin.resetRevokeAccess": "Revoke them all",
   "admin.resetRevokeHelp":
-    "Signs them out everywhere and revokes every token and personal agent they have. Choose this if the account may be in someone else's hands.",
+    "Signs them out everywhere, revokes every token and personal agent they have and removes their passkeys. Choose this if the account may be in someone else's hands.",
   "admin.passwordResetRevoked":
-    "{count, plural, one {# session, token or agent was revoked.} other {# sessions, tokens and agents were revoked.}}",
+    "{count, plural, one {# session, token, agent or passkey was revoked.} other {# sessions, tokens, agents and passkeys were revoked.}}",
   "admin.setPasswordLead":
     "This is the power to sign in as them — the same as issuing them a token, which this screen already does. Tell them the password out of band; it is shown nowhere after this.",
   "admin.createUserLead": "A person who can hold a token and be added to projects.",

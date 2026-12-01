@@ -30,9 +30,14 @@ All notable changes to Context Commander are documented here. The format follows
 
 ### Added
 
+- **Passkeys.** Sign in with a fingerprint, face or PIN on your device
+  instead of a password. Add and remove them under *Preferences*. A passkey
+  session counts as the person, so it can approve. Set `CC_PUBLIC_URL` to
+  the address people open to turn them on. Migration 000056.
+  [ADR 0047](docs/adr/0047-passkeys.md).
 - **A password reset can revoke everything.** An administrator resetting
-  someone's password can also end their sessions and revoke their tokens
-  and personal agents (`revoke_credentials` on
+  someone's password can also end their sessions, revoke their tokens and
+  personal agents and remove their passkeys (`revoke_credentials` on
   `PUT /v1/installation/users/{id}/password`, which now answers 200 with
   how many it revoked). Keeping them stays the default. A token being
   issued at that moment is either refused or revoked with the rest.

@@ -1,7 +1,13 @@
 import { LOCALES, LOCALE_NAMES, useI18n, useT } from "../i18n";
 import { useCrumbs } from "../app/crumbs";
 import { useAuth } from "../app/auth";
-import { DeleteAccountPanel, PasswordPanel, SessionsPanel, StoragePanel } from "./AccountSecurity";
+import {
+  DeleteAccountPanel,
+  PasskeysPanel,
+  PasswordPanel,
+  SessionsPanel,
+  StoragePanel,
+} from "./AccountSecurity";
 import { useFormat, usePrefs } from "../app/prefs";
 import { principalName } from "../lib/api";
 import * as fmt from "../lib/format";
@@ -109,6 +115,7 @@ export function Preferences() {
           </Panel>
 
           <PasswordPanel />
+          <PasskeysPanel />
         </Stack>
 
         <Stack>

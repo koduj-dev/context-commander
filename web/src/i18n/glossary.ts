@@ -73,6 +73,10 @@ export const GLOSSARY: GlossaryEntry[] = [
     forms: { de: "Kontext", es: "contexto", fr: "contexte", pl: "kontekst", "zh-CN": "上下文" },
   },
   {
+    en: "passkey",
+    note: "The name the platforms use (Apple, Google, Microsoft) and the one people search for. Native coinages differ by vendor and would not match what the device itself says.",
+  },
+  {
     en: "MCP",
     note: "A protocol name. Never translated, never expanded — 'Model Context Protocol' spelled out in four languages is four things to search for.",
   },
