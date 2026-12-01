@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,6 +104,10 @@ func TestProjectDeletionOverHTTP(t *testing.T) {
 		t.Errorf("wrong confirmation: %d %s", r.status, r.body)
 	}
 
+	// Not from a session exchanged for the owner's token (docs/adr/0046).
+	if r := f.cookieDo(http.MethodDelete, base+"/", f.signInWithToken(owner), confirm); r.status != http.StatusForbidden || !strings.Contains(r.body, "needs_person") {
+		t.Errorf("from a token session: %d %s", r.status, r.body)
+	}
 	r := f.cookieDo(http.MethodDelete, base+"/", ownerCookie, confirm)
 	if r.status != http.StatusAccepted {
 		t.Fatalf("delete: %d %s", r.status, r.body)

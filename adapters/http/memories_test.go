@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -194,6 +195,10 @@ func TestMemoryLineageOverHTTP(t *testing.T) {
 		t.Errorf("a proposal took effect: %+v", still)
 	}
 	f.mustDo(http.MethodPost, base+"/supersessions/"+sp.ID+"/accept", owner, nil, http.StatusForbidden, "accept with a token")
+	// Nor from a session exchanged for the token (docs/adr/0046).
+	if r := f.cookieDo(http.MethodPost, base+"/supersessions/"+sp.ID+"/accept", f.signInWithToken(owner), ""); r.status != http.StatusForbidden || !strings.Contains(r.body, "needs_person") {
+		t.Errorf("accept from a token session: %d %s", r.status, r.body)
+	}
 	cookie := f.signIn(owner)
 	if r := f.cookieDo(http.MethodPost, base+"/supersessions/"+sp.ID+"/accept", cookie, `{"note":"agreed"}`); r.status != http.StatusOK {
 		t.Fatalf("accept in the interface: %d %s", r.status, r.body)

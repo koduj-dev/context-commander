@@ -1,10 +1,17 @@
 package http_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/koduj-dev/context-commander/internal/db"
+	"github.com/koduj-dev/context-commander/internal/identity"
 )
 
 // Only a sign-in that proves the person passes the checks that need a
@@ -137,4 +144,31 @@ func (f *fixture) bearer(method, path, token, body string) reply {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	return f.send(req)
+}
+
+// A password-less account signed in through single sign-on is the person,
+// and may set its first password.
+func TestAFirstPasswordFromASingleSignOnSession(t *testing.T) {
+	f := newFixture(t)
+	f.newUserWithToken("psi-sso@example.test")
+	var principalID uuid.UUID
+	if err := db.WithoutPrincipal(context.Background(), f.ownerPool, func(tx pgx.Tx) error {
+		return tx.QueryRow(context.Background(),
+			`SELECT p.id FROM principals p JOIN users u ON u.id = p.user_id WHERE u.email = $1`,
+			"psi-sso@example.test").Scan(&principalID)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	token, _, err := identity.IssueSession(context.Background(), f.ownerPool, principalID, identity.SignInOIDC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cookie := &http.Cookie{Name: "cc_session", Value: token} //nolint:gosec // G124: a request cookie in a test, not one the server sets
+	body, _ := json.Marshal(map[string]string{"new_password": "my own first password"}) //nolint:gosec // G101: test fixture
+	if r := f.cookieDo(http.MethodPut, "/v1/me/password", cookie, string(body)); r.status != http.StatusNoContent {
+		t.Fatalf("first password from an oidc session: %d %s", r.status, r.body)
+	}
+	if r := f.post("/v1/auth/password", `{"email":"psi-sso@example.test","password":"my own first password"}`); r.sessionCookie() == nil {
+		t.Errorf("signing in with the new password: %d %s", r.status, r.body)
+	}
 }

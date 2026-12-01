@@ -23,7 +23,7 @@ var ErrForbidden = errors.New("installation: forbidden")
 // the power to sign in as somebody comes from a token, or from a session
 // exchanged for one, rather than from the administrator signed in
 // themselves (docs/adr/0046).
-var ErrNeedsPerson = errors.New("installation: only an administrator signed in to the interface can set a password")
+var ErrNeedsPerson = errors.New("installation: only an administrator signed in to the interface can set someone's password")
 
 // Service is installation-admin's authorization chokepoint (docs/adr/0014):
 // every method checks admin status itself rather than trusting a caller to
@@ -116,8 +116,13 @@ func (s *Service) ListAdmins(ctx context.Context, principalID, callerUserID uuid
 // role today, so this changes nothing in practice. It is written down for the
 // day a narrower role exists, because "may create accounts" and "may become
 // any account" are not the same permission.
+//
+// A password also takes the administrator signed in themselves, not their
+// token, for the reason SetUserPassword gives (docs/adr/0046): otherwise an
+// agent holding an administrator's token could create an account whose
+// password it knows, sign in as it, and pass for a person.
 func (s *Service) CreateUser(
-	ctx context.Context, principalID, callerUserID uuid.UUID,
+	ctx context.Context, principalID uuid.UUID, clientID *uuid.UUID, callerUserID uuid.UUID,
 	email, displayName string, passwordHash *string,
 ) (identity.User, error) {
 	if err := s.checkCapability(ctx, principalID, callerUserID, CapUserCreate); err != nil {
@@ -130,6 +135,15 @@ func (s *Service) CreateUser(
 	}
 	var u identity.User
 	err := db.WithPrincipal(ctx, s.pool, db.Principal{ID: principalID}, func(tx pgx.Tx) error {
+		if passwordHash != nil {
+			person, err := identity.IsPersonSignedIn(ctx, tx, principalID, clientID)
+			if err != nil {
+				return err
+			}
+			if !person {
+				return ErrNeedsPerson
+			}
+		}
 		var err error
 		u, err = s.identity.CreateUser(ctx, tx, email, displayName)
 		if err != nil {

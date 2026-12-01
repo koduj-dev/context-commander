@@ -21,8 +21,12 @@ All notable changes to Context Commander are documented here. The format follows
   agent holding its token could give it a password and sign in with it. It
   now takes a session that proves a person; otherwise an administrator
   sets one, or an operator runs `ccd user set-password`.
-- **An administrator's password reset needs the administrator signed in**,
-  not their token: a password is the power to sign in as someone.
+- **An administrator's password reset, and creating an account with a
+  password, need the administrator signed in**, not their token: a password
+  is the power to sign in as someone.
+- **A session from a token no longer accepts project invitations.** They
+  wait for the person's next sign-in with a password, a passkey or single
+  sign-on.
 
 ### Added
 

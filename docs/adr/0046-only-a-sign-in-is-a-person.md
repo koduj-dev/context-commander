@@ -47,7 +47,9 @@ packages each had a private copy of the same query.
 
 **A session from a token still works.** It can read and edit like before.
 The interface says it was started from a token, and why approving needs a
-real sign-in.
+real sign-in. It does not accept the invitations waiting for the person's
+address (ADR 0030): joining a project is the person's act, so they wait for
+the next real sign-in.
 
 **A first password needs the person.** Setting one without knowing a current
 password takes a session that proves a person, for example a password-less
@@ -57,8 +59,10 @@ Changing an existing password still needs the current one, from any
 credential.
 
 **An administrator's reset needs the administrator.** Setting someone's
-password through the administration API takes the administrator signed in
-themselves, not their token. A reset can also end the person's sessions and
+password through the administration API, whether resetting it or creating an
+account with one, takes the administrator signed in themselves, not their
+token. Otherwise an agent holding the token could create an account whose
+password it knows, add it to projects and act through it as a person. A reset can also end the person's sessions and
 revoke their tokens and personal agents (`revoke_credentials`). That is a
 choice and not the default, because the commonest reset is a forgotten
 password, and that should not cost someone their agents. The administrator's

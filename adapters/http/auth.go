@@ -295,6 +295,13 @@ func (d Deps) startSession(w http.ResponseWriter, r *http.Request, principalID u
 	// person's address (docs/adr/0030): a new account on its first sign-in,
 	// an existing one on its next. Best-effort: an invitation that could not
 	// be accepted now is accepted next time, and must not cost the sign-in.
+	//
+	// Not a session from a token: joining a project is the person's act, and
+	// whoever holds the token can make that session (docs/adr/0046). The
+	// invitations wait for the person's next real sign-in.
+	if !method.ProvesPerson() {
+		return expires, nil
+	}
 	if joined, err := members.AcceptInvitations(r.Context(), d.Pool, principalID); err != nil {
 		slog.ErrorContext(r.Context(), "could not accept project invitations", "err", err,
 			"request_id", middleware.GetReqID(r.Context()))

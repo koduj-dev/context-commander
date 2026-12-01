@@ -66,7 +66,7 @@ func (d Deps) createInstallationUser(w http.ResponseWriter, r *http.Request) {
 		passwordHash = &hash
 	}
 
-	u, err := d.Installation.CreateUser(r.Context(), principalID, callerUserID, body.Email, body.DisplayName, passwordHash)
+	u, err := d.Installation.CreateUser(r.Context(), principalID, clientIDFrom(r.Context()), callerUserID, body.Email, body.DisplayName, passwordHash)
 	if errors.Is(err, identity.ErrAlreadyExists) {
 		// Said here rather than in writeDomainError because only this
 		// handler knows the clash was an email — and "that already exists"

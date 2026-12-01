@@ -191,7 +191,7 @@ func TestCreateUserRequiresAdmin(t *testing.T) {
 	f := newFixture(t)
 	plain := f.newUser("plain@example.test")
 
-	_, err := f.svc.CreateUser(f.ctx, plain.principalID, plain.userID, "new@example.test", "New User", nil)
+	_, err := f.svc.CreateUser(f.ctx, plain.principalID, nil, plain.userID, "new@example.test", "New User", nil)
 	if !errors.Is(err, installation.ErrForbidden) {
 		t.Fatalf("CreateUser as a non-admin: got err=%v, want ErrForbidden", err)
 	}
@@ -202,7 +202,7 @@ func TestCreateUserAsAdmin(t *testing.T) {
 	admin := f.newUser("admin@example.test")
 	f.grant(admin.userID)
 
-	u, err := f.svc.CreateUser(f.ctx, admin.principalID, admin.userID, "new@example.test", "New User", nil)
+	u, err := f.svc.CreateUser(f.ctx, admin.principalID, nil, admin.userID, "new@example.test", "New User", nil)
 	if err != nil {
 		t.Fatalf("CreateUser as an admin: %v", err)
 	}
@@ -266,7 +266,22 @@ func TestCreateUserWithAnInitialPassword(t *testing.T) {
 	if err != nil {
 		t.Fatalf("HashPassword: %v", err)
 	}
-	u, err := f.svc.CreateUser(f.ctx, admin.principalID, admin.userID, "hire@example.test", "New Hire", &hash)
+	// Not from a token, nor a session exchanged for one: an agent holding
+	// the administrator's token would know the password of the account it
+	// made, and could sign in as a person (docs/adr/0046).
+	tok := f.token(admin)
+	for name, client := range map[string]*uuid.UUID{
+		"token": &tok, "token session": f.session(admin, identity.SignInToken), "no credential": nil,
+	} {
+		if _, err := f.svc.CreateUser(f.ctx, admin.principalID, client, admin.userID, "hire@example.test", "New Hire", &hash); !errors.Is(err, installation.ErrNeedsPerson) {
+			t.Errorf("%s: err = %v, want ErrNeedsPerson", name, err)
+		}
+	}
+	if _, err := identity.AuthenticatePassword(f.ctx, f.appPool, "hire@example.test", "an initial password"); !errors.Is(err, identity.ErrInvalidCredentials) {
+		t.Fatalf("a refused create left an account behind: %v", err)
+	}
+
+	u, err := f.svc.CreateUser(f.ctx, admin.principalID, f.session(admin, identity.SignInPassword), admin.userID, "hire@example.test", "New Hire", &hash)
 	if err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}
@@ -290,7 +305,7 @@ func TestCreateUserWithoutAPasswordLeavesNone(t *testing.T) {
 	admin := f.newUser("admin@example.test")
 	f.grant(admin.userID)
 
-	u, err := f.svc.CreateUser(f.ctx, admin.principalID, admin.userID, "nopass@example.test", "No Password", nil)
+	u, err := f.svc.CreateUser(f.ctx, admin.principalID, nil, admin.userID, "nopass@example.test", "No Password", nil)
 	if err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}

@@ -140,6 +140,14 @@ func TestApprovingAndRequiringTrust(t *testing.T) {
 	if err := f.svc.Approve(f.ctx, owner, ownerUser, &ownerToken, v.ID, ""); !errors.Is(err, skills.ErrNeedsPerson) {
 		t.Errorf("approving with a token: %v", err)
 	}
+	// Nor from a session exchanged for one (docs/adr/0046).
+	_, tokenSession, err := identity.IssueSession(f.ctx, f.ownerPool, owner, identity.SignInToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Approve(f.ctx, owner, ownerUser, &tokenSession.ID, v.ID, ""); !errors.Is(err, skills.ErrNeedsPerson) {
+		t.Errorf("approving from a token session: %v", err)
+	}
 	if err := f.svc.Approve(f.ctx, contrib, contribUser, &contribSession, v.ID, ""); !errors.Is(err, skills.ErrForbidden) {
 		t.Errorf("a CONTRIBUTOR approving: %v", err)
 	}
