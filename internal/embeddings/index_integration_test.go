@@ -200,7 +200,7 @@ func TestAnEditIsEmbeddedAgain(t *testing.T) {
 	m := f.create(projectID, owner, "Webhook callbacks arrive twice", "")
 	f.waitIndexed()
 	title := "Login fails after a password change"
-	if _, err := f.mem.Update(f.ctx, owner, projectID, m.ID, memories.Update{ExpectedVersion: 1, Title: &title}); err != nil {
+	if _, err := f.mem.Update(f.ctx, owner, nil, projectID, m.ID, memories.Update{ExpectedVersion: 1, Title: &title}); err != nil {
 		t.Fatal(err)
 	}
 	f.waitIndexed()

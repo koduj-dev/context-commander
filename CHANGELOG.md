@@ -6,6 +6,36 @@ All notable changes to Context Commander are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Memories never disappear.**
+  - Every edit keeps the version it replaces, with who wrote it
+    (`memory.history`, `GET …/memories/{id}/versions`).
+  - A replacement is recorded with a reason, who made it and when, many to
+    many (`POST …/memories/{id}/supersede`).
+  - `memory.lineage` and `GET …/memories/{id}/lineage` show the chain of
+    what replaced what and why, both ways. The memory screen shows the chain
+    and the versions.
+  - A decision can be replaced only by a decision. When an agent replaces
+    one, it is only proposed, and a person accepts or rejects it in the
+    interface.
+  - Project exports carry versions and the lineage.
+  - Migration 000053. [ADR 0045](docs/adr/0045-memories-never-disappear.md).
+
+### Changed
+
+- **Memories can no longer be deleted**, through the interface, the API or
+  the database role the server runs as. Archive one, or supersede it with a
+  reason.
+  - `DELETE …/memories/{id}` is gone.
+  - `POST …/memories/{id}/status` no longer takes `superseded_by`.
+  - A superseded memory cannot be set active again.
+  - An agent can no longer rewrite a decision's title, body or kind
+    (`403 needs_person`), only its labels. It proposes a new decision instead.
+  - `memory.supersede` needs a `reason` with `superseded_by`.
+  - Retention by age (`ccd purge`) never removes a memory that is part of a
+    lineage.
+
 ## [0.1.0-beta.6] — 2026-12-01
 
 The connect-your-agent release: a personal agent that works as you in every

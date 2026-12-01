@@ -110,6 +110,20 @@ func (f *fixture) join(projectID uuid.UUID, name string, role projects.Role) mem
 	return m
 }
 
+// session gives m a browser session credential: a person in the interface.
+func (f *fixture) session(m member) *uuid.UUID {
+	f.t.Helper()
+	id := uuid.New()
+	err := db.WithoutPrincipal(f.ctx, f.ownerPool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(f.ctx, `INSERT INTO client_credentials (id, principal_id, client_type, token_hash) VALUES ($1, $2, 'session', 'unused')`, id, m.principalID)
+		return err
+	})
+	if err != nil {
+		f.t.Fatalf("seed session: %v", err)
+	}
+	return &id
+}
+
 func (f *fixture) addMember(tx pgx.Tx, projectID uuid.UUID, m member, role projects.Role) error {
 	_, err := tx.Exec(f.ctx, `INSERT INTO project_members (project_id, principal_id, role) VALUES ($1, $2, $3)`, projectID, m.principalID, role)
 	return err
@@ -238,7 +252,7 @@ func TestEditingNeedsTheCurrentVersion(t *testing.T) {
 	m := f.create(alice, f.projectID, memories.NewMemory{Title: "Draft", Branch: "main"})
 
 	title := "Decided"
-	edited, err := f.svc.Update(f.ctx, alice.principalID, f.projectID, m.ID, memories.Update{ExpectedVersion: m.Version, Title: &title})
+	edited, err := f.svc.Update(f.ctx, alice.principalID, &alice.clientID, f.projectID, m.ID, memories.Update{ExpectedVersion: m.Version, Title: &title})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,10 +260,10 @@ func TestEditingNeedsTheCurrentVersion(t *testing.T) {
 		t.Errorf("after the edit: %+v", edited)
 	}
 	clear := ""
-	if _, err := f.svc.Update(f.ctx, alice.principalID, f.projectID, m.ID, memories.Update{ExpectedVersion: m.Version, Branch: &clear}); !errors.Is(err, memories.ErrConflict) {
+	if _, err := f.svc.Update(f.ctx, alice.principalID, &alice.clientID, f.projectID, m.ID, memories.Update{ExpectedVersion: m.Version, Branch: &clear}); !errors.Is(err, memories.ErrConflict) {
 		t.Fatalf("a stale edit returned %v, want ErrConflict", err)
 	}
-	cleared, err := f.svc.Update(f.ctx, alice.principalID, f.projectID, m.ID, memories.Update{ExpectedVersion: edited.Version, Branch: &clear})
+	cleared, err := f.svc.Update(f.ctx, alice.principalID, &alice.clientID, f.projectID, m.ID, memories.Update{ExpectedVersion: edited.Version, Branch: &clear})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,12 +282,14 @@ func TestSupersededAndArchivedDropOutOfTheDefaultList(t *testing.T) {
 	replacement := f.create(alice, f.projectID, memories.NewMemory{Kind: memories.KindDecision, Title: "Use Postgres"})
 	stale := f.create(alice, f.projectID, memories.NewMemory{Title: "Old status"})
 
-	sup, err := f.svc.Supersede(f.ctx, alice.principalID, f.projectID, old.ID, replacement.ID)
+	// A decision is replaced at once only by a person in the interface.
+	sp, err := f.svc.Supersede(f.ctx, alice.principalID, f.session(alice), f.projectID, old.ID, replacement.ID, "Postgres has the JSON operators we need")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sup.Status != memories.StatusSuperseded || sup.SupersededBy == nil || *sup.SupersededBy != replacement.ID {
-		t.Errorf("superseded: %+v", sup)
+	sup, _ := f.svc.Get(f.ctx, alice.principalID, f.projectID, old.ID)
+	if sp.Status != memories.SupersessionAccepted || sup.Status != memories.StatusSuperseded || sup.SupersededBy == nil || *sup.SupersededBy != replacement.ID {
+		t.Errorf("superseded: %+v, %+v", sp, sup)
 	}
 	if _, err := f.svc.SetStatus(f.ctx, alice.principalID, f.projectID, stale.ID, memories.StatusArchived); err != nil {
 		t.Fatal(err)
@@ -281,7 +297,7 @@ func TestSupersededAndArchivedDropOutOfTheDefaultList(t *testing.T) {
 	if _, err := f.svc.SetStatus(f.ctx, alice.principalID, f.projectID, stale.ID, memories.StatusSuperseded); !errors.Is(err, memories.ErrInvalid) {
 		t.Errorf("superseding without a replacement: %v", err)
 	}
-	if _, err := f.svc.Supersede(f.ctx, alice.principalID, f.projectID, old.ID, old.ID); !errors.Is(err, memories.ErrInvalid) {
+	if _, err := f.svc.Supersede(f.ctx, alice.principalID, &alice.clientID, f.projectID, old.ID, old.ID, "why"); !errors.Is(err, memories.ErrInvalid) {
 		t.Errorf("a memory superseding itself: %v", err)
 	}
 
@@ -463,8 +479,14 @@ func TestReadersReadWritersWriteAndOutsidersSeeNothing(t *testing.T) {
 	if _, err := f.svc.Create(f.ctx, rita.principalID, &rita.clientID, f.projectID, memories.NewMemory{Title: "x"}); !errors.Is(err, memories.ErrForbidden) {
 		t.Errorf("a reader wrote: %v", err)
 	}
-	if err := f.svc.Delete(f.ctx, rita.principalID, &rita.clientID, f.projectID, m.ID); !errors.Is(err, memories.ErrForbidden) {
-		t.Errorf("a reader deleted: %v", err)
+	if _, err := f.svc.Supersede(f.ctx, rita.principalID, &rita.clientID, f.projectID, m.ID, m.ID, "x"); !errors.Is(err, memories.ErrForbidden) {
+		t.Errorf("a reader superseded: %v", err)
+	}
+	if _, err := f.svc.Lineage(f.ctx, otto.principalID, f.projectID, m.ID); !errors.Is(err, memories.ErrForbidden) {
+		t.Errorf("an outsider read a lineage: %v", err)
+	}
+	if _, err := f.svc.History(f.ctx, otto.principalID, f.projectID, m.ID); !errors.Is(err, memories.ErrForbidden) {
+		t.Errorf("an outsider read a history: %v", err)
 	}
 	if _, err := f.svc.Get(f.ctx, otto.principalID, f.projectID, m.ID); !errors.Is(err, memories.ErrForbidden) {
 		t.Errorf("an outsider read: %v", err)
@@ -473,7 +495,7 @@ func TestReadersReadWritersWriteAndOutsidersSeeNothing(t *testing.T) {
 	if _, err := f.svc.Get(f.ctx, otto.principalID, otherProject, m.ID); !errors.Is(err, memories.ErrNotFound) {
 		t.Errorf("a memory was reached through another project: %v", err)
 	}
-	if _, err := f.svc.Supersede(f.ctx, otto.principalID, otherProject, f.create(otto, otherProject, memories.NewMemory{Title: "mine"}).ID, m.ID); !errors.Is(err, memories.ErrInvalid) {
+	if _, err := f.svc.Supersede(f.ctx, otto.principalID, &otto.clientID, otherProject, f.create(otto, otherProject, memories.NewMemory{Title: "mine"}).ID, m.ID, "because"); !errors.Is(err, memories.ErrInvalid) {
 		t.Errorf("superseded by another project's memory: %v", err)
 	}
 
@@ -484,11 +506,13 @@ func TestReadersReadWritersWriteAndOutsidersSeeNothing(t *testing.T) {
 	// the outsider's own project.
 	err := db.WithPrincipal(f.ctx, f.appPool, db.Principal{ID: otto.principalID}, func(tx pgx.Tx) error {
 		var n int
-		if err := tx.QueryRow(f.ctx, `SELECT count(*) FROM memories WHERE project_id <> $1`, otherProject).Scan(&n); err != nil {
-			return err
-		}
-		if n != 0 {
-			t.Fatalf("cc_app sees %d memory row(s) of another project — RLS is not isolating memories", n)
+		for _, table := range []string{"memories", "memory_versions", "memory_supersessions"} {
+			if err := tx.QueryRow(f.ctx, `SELECT count(*) FROM `+table+` WHERE project_id <> $1`, otherProject).Scan(&n); err != nil {
+				return err
+			}
+			if n != 0 {
+				t.Fatalf("cc_app sees %d %s row(s) of another project — RLS is not isolating them", n, table)
+			}
 		}
 		return nil
 	})
@@ -509,17 +533,20 @@ func TestMemoryTextCountsAgainstTheQuota(t *testing.T) {
 		return n
 	}
 	m := f.create(alice, f.projectID, memories.NewMemory{Title: "Counted", Body: "some body"})
-	if used() == 0 {
+	one := used()
+	if one == 0 {
 		t.Fatal("a memory's text was not counted")
 	}
-	if err := f.svc.Delete(f.ctx, alice.principalID, &alice.clientID, f.projectID, m.ID); err != nil {
+	// An edit keeps the version it replaces, and the kept version is counted
+	// too (docs/adr/0045).
+	// A title of the same length, so the current text costs what it did
+	// and the whole difference is the kept version.
+	title := "Kounted"
+	if _, err := f.svc.Update(f.ctx, alice.principalID, &alice.clientID, f.projectID, m.ID, memories.Update{ExpectedVersion: 1, Title: &title}); err != nil {
 		t.Fatal(err)
 	}
-	if after := used(); after != 0 {
-		t.Errorf("used %d after deleting the only memory, want 0", after)
-	}
-	if err := f.svc.Delete(f.ctx, alice.principalID, &alice.clientID, f.projectID, m.ID); !errors.Is(err, memories.ErrNotFound) {
-		t.Errorf("deleting twice: %v", err)
+	if two := used(); two != 2*one {
+		t.Errorf("used %d after an edit kept a version, want %d (the text twice)", two, 2*one)
 	}
 }
 

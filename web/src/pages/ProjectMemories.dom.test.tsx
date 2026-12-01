@@ -32,7 +32,14 @@ const PEOPLE = { "pr-a": { kind: "user", name: "Alice" } };
 
 type Call = { url: string; method: string; body?: string };
 
-function stub(calls: Call[], memory: Record<string, unknown> = MEMORY, semantic = false) {
+type Extra = { lineage?: unknown; versions?: unknown };
+
+function stub(
+  calls: Call[],
+  memory: Record<string, unknown> = MEMORY,
+  semantic = false,
+  extra: Extra = {},
+) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -104,6 +111,22 @@ function stub(calls: Call[], memory: Record<string, unknown> = MEMORY, semantic 
           mode: "semantic",
           people: PEOPLE,
         });
+      }
+      if (url.includes("/memories/supersessions/") && method === "POST") {
+        return json({ id: "s-1", status: url.endsWith("/accept") ? "accepted" : "rejected" });
+      }
+      if (url.includes("/memories/m-1/lineage")) {
+        return json(
+          extra.lineage ?? { memories: [memory], links: [], truncated: false, people: PEOPLE },
+        );
+      }
+      if (url.includes("/memories/m-1/versions")) {
+        return json(
+          extra.versions ?? {
+            items: [{ ...memory, version: 1, current: true, written_by: "pr-a", written_at: now }],
+            people: PEOPLE,
+          },
+        );
       }
       if (url.includes("/memories/m-1")) return json(memory);
       if (url.includes("/memories/") && method === "POST") return json(memory, 201);
@@ -285,5 +308,102 @@ describe("the memories tab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
     expect(await screen.findByText("Related memories")).toBeTruthy();
     expect(await screen.findByText("Callbacks need idempotent handlers")).toBeTruthy();
+  });
+
+  it("shows what replaced what, lets a person accept a proposal, keeps every version and offers no delete", async () => {
+    const calls: Call[] = [];
+    const decision = { ...MEMORY, kind: "decision", title: "Use MySQL", version: 2 };
+    stub(calls, decision, false, {
+      lineage: {
+        memories: [
+          {
+            id: "m-1",
+            kind: "decision",
+            status: "active",
+            title: "Use MySQL",
+            created_by: "pr-a",
+            created_at: now,
+          },
+          {
+            id: "m-9",
+            kind: "decision",
+            status: "active",
+            title: "Use Postgres",
+            created_by: "pr-a",
+            created_at: now,
+          },
+        ],
+        links: [
+          {
+            id: "s-1",
+            old: "m-1",
+            new: "m-9",
+            status: "proposed",
+            reason: "We need JSON operators",
+            created_by: "pr-a",
+            created_by_agent: "claude-laptop",
+            created_at: now,
+          },
+        ],
+        truncated: false,
+        people: PEOPLE,
+      },
+      versions: {
+        items: [
+          {
+            ...decision,
+            version: 2,
+            current: true,
+            title: "Use MySQL",
+            written_by: "pr-a",
+            written_at: now,
+          },
+          {
+            ...decision,
+            version: 1,
+            title: "Use MySQL 5",
+            body: "The old text",
+            written_by: "pr-a",
+            written_at: now,
+          },
+        ],
+        people: PEOPLE,
+      },
+    });
+    render(wrap());
+    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+
+    expect(await screen.findByText("“Use MySQL” replaced by “Use Postgres”")).toBeTruthy();
+    expect(screen.getByText("We need JSON operators")).toBeTruthy();
+    expect(screen.getByText(/Alice · claude-laptop/)).toBeTruthy();
+    expect(screen.getByText("Proposed")).toBeTruthy();
+
+    // The earlier version and its text.
+    expect(await screen.findByText("Use MySQL 5")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Show text" }).at(-1)!);
+    expect(await screen.findByText("The old text")).toBeTruthy();
+
+    // Nothing offers to delete a memory (docs/adr/0045).
+    expect(screen.queryByRole("button", { name: /delete/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (c) => c.method === "POST" && c.url.endsWith("/memories/supersessions/s-1/accept"),
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("replaces a memory only with a reason", async () => {
+    const calls: Call[] = [];
+    stub(calls);
+    render(wrap());
+    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Replace with a newer memory" }));
+    // The only other memory is the one open, so there is nothing to pick.
+    expect(await screen.findByText(/No other active memory can replace this one/)).toBeTruthy();
+    expect(calls.some((c) => c.url.includes("/supersede"))).toBe(false);
   });
 });

@@ -165,6 +165,8 @@ func newServer(deps Deps, principalID, clientID uuid.UUID) *sdkmcp.Server {
 			"every few minutes, and call plan.stop when you stop. " +
 			"Before starting a task, memory.search for what the team already knows about it (by ticket or branch " +
 			"when you have one); when you make a decision, find a cause or hit a gotcha, record it with memory.create. " +
+			"When a memory turns out wrong, write the new one and memory.supersede the old with a reason; nothing is deleted, " +
+			"memory.lineage shows what replaced what and why, and replacing a decision only proposes it to a person. " +
 			"idea.add drops an idea on the project's stack; a planning agent takes them with idea.claim_next " +
 			"and answers with idea.propose, and never implements the solution itself. " +
 			"People on the project can message you while you work: when a tool result says you have unread messages, " +

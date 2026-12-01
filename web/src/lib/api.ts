@@ -847,6 +847,50 @@ export type MyPlanHit = PlanHit & { project: string; project_name: string };
 export type MemoryKind = "decision" | "finding" | "gotcha" | "note" | "status" | "other";
 export type MemoryStatus = "active" | "superseded" | "archived";
 
+/** One "old is replaced by new, because …" (docs/adr/0045). */
+export type Supersession = {
+  id: string;
+  old: string;
+  new: string;
+  status: "proposed" | "accepted" | "rejected";
+  /** Absent only for a replacement recorded before reasons were kept. */
+  reason?: string;
+  created_by?: string;
+  created_by_agent?: string;
+  created_at: string;
+  decided_by?: string;
+  decided_at?: string;
+  note?: string;
+};
+
+export type MemoryLineage = {
+  memories: {
+    id: string;
+    kind: string;
+    status: string;
+    title: string;
+    created_by: string;
+    created_at: string;
+  }[];
+  links: Supersession[];
+  truncated: boolean;
+  people: Record<string, Person>;
+};
+
+export type MemoryVersion = {
+  version: number;
+  current?: boolean;
+  kind: string;
+  title: string;
+  body: string;
+  branch?: string;
+  ticket_key?: string;
+  tags: string[];
+  written_by?: string;
+  written_by_agent?: string;
+  written_at: string;
+};
+
 export type Memory = {
   id: string;
   kind: MemoryKind;
@@ -1476,8 +1520,24 @@ export const api = {
       method: "POST",
       body: { status },
     }),
-  deleteMemory: (ns: string, slug: string, id: string) =>
-    request<void>(`${project(ns, slug)}/memories/${id}`, { method: "DELETE" }),
+  // Memories are never deleted; they are archived or superseded with a
+  // reason (docs/adr/0045).
+  supersedeMemory: (ns: string, slug: string, id: string, by: string, reason: string) =>
+    request<Supersession>(`${project(ns, slug)}/memories/${id}/supersede`, {
+      method: "POST",
+      body: { by, reason },
+    }),
+  decideSupersession: (ns: string, slug: string, id: string, accept: boolean, note?: string) =>
+    request<Supersession>(
+      `${project(ns, slug)}/memories/supersessions/${id}/${accept ? "accept" : "reject"}`,
+      { method: "POST", body: note ? { note } : undefined },
+    ),
+  memoryLineage: (ns: string, slug: string, id: string) =>
+    request<MemoryLineage>(`${project(ns, slug)}/memories/${id}/lineage`),
+  memoryVersions: (ns: string, slug: string, id: string) =>
+    request<{ items: MemoryVersion[]; people: Record<string, Person> }>(
+      `${project(ns, slug)}/memories/${id}/versions`,
+    ),
 
   gateBindings: (ns: string, slug: string) =>
     request<GateBinding[]>(`${project(ns, slug)}/gates/bindings`),

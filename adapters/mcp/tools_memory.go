@@ -60,6 +60,60 @@ func toMemory(m memories.Memory, principalID uuid.UUID, people map[uuid.UUID]mem
 	return r
 }
 
+type supersedeResult struct {
+	// Outcome is accepted (in force), proposed (waits for a person),
+	// archived or active.
+	Outcome        string       `json:"outcome"`
+	SupersessionID string       `json:"supersession_id,omitempty"`
+	Next           string       `json:"next,omitempty"`
+	Memory         memoryResult `json:"memory"`
+}
+
+type lineageMemory struct {
+	ID        string `json:"id"`
+	Kind      string `json:"kind"`
+	Status    string `json:"status"`
+	Title     string `json:"title"`
+	CreatedAt string `json:"created_at"`
+}
+
+type lineageLink struct {
+	ID        string `json:"id"`
+	Old       string `json:"old"`
+	New       string `json:"new"`
+	Status    string `json:"status"`
+	Reason    string `json:"reason,omitempty"`
+	By        string `json:"by,omitempty"`
+	ByAgent   string `json:"by_agent,omitempty"`
+	At        string `json:"at"`
+	DecidedBy string `json:"decided_by,omitempty"`
+	Note      string `json:"note,omitempty"`
+}
+
+type lineageResult struct {
+	Memories  []lineageMemory `json:"memories"`
+	Links     []lineageLink   `json:"links"`
+	Truncated bool            `json:"truncated,omitempty"`
+}
+
+type memoryVersionResult struct {
+	Version   int      `json:"version"`
+	Current   bool     `json:"current,omitempty"`
+	Kind      string   `json:"kind"`
+	Title     string   `json:"title"`
+	Body      string   `json:"body,omitempty"`
+	Branch    string   `json:"branch,omitempty"`
+	TicketKey string   `json:"ticket_key,omitempty"`
+	Tags      []string `json:"tags,omitempty"`
+	By        string   `json:"by,omitempty"`
+	ByAgent   string   `json:"by_agent,omitempty"`
+	At        string   `json:"at"`
+}
+
+type historyResult struct {
+	Versions []memoryVersionResult `json:"versions"`
+}
+
 // assigneeArg reads the "me" / "none" / principal-id convention plan tools
 // use for an assignee.
 func assigneeArg(s string, principalID uuid.UUID) (set bool, id *uuid.UUID, err error) {
@@ -174,7 +228,10 @@ func registerMemoryTools(server *sdkmcp.Server, deps Deps, principalID, clientID
 	sdkmcp.AddTool(server, &sdkmcp.Tool{
 		Name: "memory.update",
 		Description: "Correct or complete a memory: its text, kind, branch, ticket, tags or assignee. Needs the version you read. " +
-			"When what a memory says is no longer true, prefer memory.supersede with a new memory, so the old reasoning stays findable.",
+			"The version it replaces is kept (memory.history). A decision's labels are yours to fix, but its title, " +
+			"body and kind are changed only by a person: propose a new decision with memory.supersede instead. " +
+			"When what a memory says is no longer true, prefer " +
+			"memory.supersede with a new memory and a reason, so the old reasoning and why it changed stay findable.",
 	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, args updateArgs) (*sdkmcp.CallToolResult, memoryResult, error) {
 		projectID, err := resolve(ctx, args.Project)
 		if err != nil {
@@ -191,7 +248,7 @@ func registerMemoryTools(server *sdkmcp.Server, deps Deps, principalID, clientID
 		if u.AssigneeSet, u.Assignee, err = assigneeArg(args.Assignee, principalID); err != nil {
 			return nil, memoryResult{}, err
 		}
-		m, err := deps.Memories.Update(ctx, principalID, projectID, id, u)
+		m, err := deps.Memories.Update(ctx, principalID, &clientID, projectID, id, u)
 		if err != nil {
 			return nil, memoryResult{}, err
 		}
@@ -201,37 +258,136 @@ func registerMemoryTools(server *sdkmcp.Server, deps Deps, principalID, clientID
 	type supersedeArgs struct {
 		Project      string `json:"project" jsonschema:"project path \"namespace/slug\""`
 		MemoryID     string `json:"memory_id" jsonschema:"the memory that is no longer current"`
-		SupersededBy string `json:"superseded_by,omitempty" jsonschema:"the memory that replaces it; required unless status is given"`
-		Status       string `json:"status,omitempty" jsonschema:"instead of superseding: archived (kept, no longer current) or active (bring it back)"`
+		SupersededBy string `json:"superseded_by,omitempty" jsonschema:"the memory that replaces it (create that first); required unless status is given"`
+		Reason       string `json:"reason,omitempty" jsonschema:"why it is replaced: what changed, what was learned; required with superseded_by"`
+		Status       string `json:"status,omitempty" jsonschema:"instead of superseding: archived (kept, no longer current) or active (bring an archived one back)"`
 	}
 	sdkmcp.AddTool(server, &sdkmcp.Tool{
 		Name: "memory.supersede",
-		Description: "Retire a memory that is no longer true: name the newer memory that replaces it (create that first), " +
-			"or set status archived when nothing replaces it. Retired memories stay readable but leave the default " +
-			"list, search and context.bootstrap, so agents stop acting on them.",
-	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, args supersedeArgs) (*sdkmcp.CallToolResult, memoryResult, error) {
+		Description: "Retire a memory that is no longer true: name the newer memory that replaces it (create that first) " +
+			"and say why, or set status archived when nothing replaces it. Nothing is deleted: retired memories stay readable " +
+			"and memory.lineage shows what replaced what and why, but they leave the default list, search and " +
+			"context.bootstrap. A decision can be replaced only by a decision, and when you replace one it is only " +
+			"proposed: a person accepts it in the interface, and until then the old decision stays in force.",
+	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, args supersedeArgs) (*sdkmcp.CallToolResult, supersedeResult, error) {
 		projectID, err := resolve(ctx, args.Project)
 		if err != nil {
-			return nil, memoryResult{}, err
+			return nil, supersedeResult{}, err
 		}
 		id, err := uuid.Parse(args.MemoryID)
 		if err != nil {
-			return nil, memoryResult{}, err
+			return nil, supersedeResult{}, err
 		}
-		var m memories.Memory
-		if args.SupersededBy != "" {
-			by, perr := uuid.Parse(args.SupersededBy)
-			if perr != nil {
-				return nil, memoryResult{}, perr
+		if args.SupersededBy == "" {
+			m, err := deps.Memories.SetStatus(ctx, principalID, projectID, id, args.Status)
+			if err != nil {
+				return nil, supersedeResult{}, err
 			}
-			m, err = deps.Memories.Supersede(ctx, principalID, projectID, id, by)
-		} else {
-			m, err = deps.Memories.SetStatus(ctx, principalID, projectID, id, args.Status)
+			return nil, supersedeResult{Outcome: m.Status, Memory: toMemory(m, principalID, nil)}, nil
 		}
+		by, err := uuid.Parse(args.SupersededBy)
 		if err != nil {
-			return nil, memoryResult{}, err
+			return nil, supersedeResult{}, err
 		}
-		return nil, toMemory(m, principalID, nil), nil
+		sp, err := deps.Memories.Supersede(ctx, principalID, &clientID, projectID, id, by, args.Reason)
+		if err != nil {
+			return nil, supersedeResult{}, err
+		}
+		m, err := deps.Memories.Get(ctx, principalID, projectID, id)
+		if err != nil {
+			return nil, supersedeResult{}, err
+		}
+		out := supersedeResult{Outcome: sp.Status, SupersessionID: sp.ID.String(), Memory: toMemory(m, principalID, nil)}
+		if sp.Status == memories.SupersessionProposed {
+			out.Next = "Proposed, not in force: a person accepts or rejects it in the interface. Until then the old decision stands; tell your user."
+		}
+		return nil, out, nil
+	})
+
+	type memoryRef struct {
+		Project  string `json:"project" jsonschema:"project path \"namespace/slug\""`
+		MemoryID string `json:"memory_id"`
+	}
+	sdkmcp.AddTool(server, &sdkmcp.Tool{
+		Name: "memory.lineage",
+		Description: "What a memory replaced and what replaced it, in both directions, with each replacement's reason, " +
+			"who made it and whether it is in force or only proposed. Use it when you land on a superseded memory, " +
+			"or before acting on a decision, to see what holds now and why it changed.",
+	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, args memoryRef) (*sdkmcp.CallToolResult, lineageResult, error) {
+		projectID, err := resolve(ctx, args.Project)
+		if err != nil {
+			return nil, lineageResult{}, err
+		}
+		id, err := uuid.Parse(args.MemoryID)
+		if err != nil {
+			return nil, lineageResult{}, err
+		}
+		l, err := deps.Memories.Lineage(ctx, principalID, projectID, id)
+		if err != nil {
+			return nil, lineageResult{}, err
+		}
+		var who []*uuid.UUID
+		for _, sp := range l.Links {
+			who = append(who, sp.CreatedBy, sp.DecidedBy)
+		}
+		people, err := deps.Memories.Names(ctx, principalID, who)
+		if err != nil {
+			return nil, lineageResult{}, err
+		}
+		out := lineageResult{Truncated: l.Truncated, Memories: []lineageMemory{}, Links: []lineageLink{}}
+		for _, m := range l.Memories {
+			out.Memories = append(out.Memories, lineageMemory{ID: m.ID.String(), Kind: m.Kind, Status: m.Status, Title: m.Title,
+				CreatedAt: m.CreatedAt.Format(time.RFC3339)})
+		}
+		for _, sp := range l.Links {
+			link := lineageLink{ID: sp.ID.String(), Old: sp.Old.String(), New: sp.New.String(), Status: sp.Status, Reason: sp.Reason,
+				ByAgent: sp.CreatedVia, At: sp.CreatedAt.Format(time.RFC3339), Note: sp.Note}
+			if sp.CreatedBy != nil {
+				link.By = people[*sp.CreatedBy].Name
+			}
+			if sp.DecidedBy != nil {
+				link.DecidedBy = people[*sp.DecidedBy].Name
+			}
+			out.Links = append(out.Links, link)
+		}
+		return nil, out, nil
+	})
+
+	sdkmcp.AddTool(server, &sdkmcp.Tool{
+		Name: "memory.history",
+		Description: "Every version of a memory, the current one first, with who wrote each and when: what it said before " +
+			"it was corrected. Edits never overwrite a memory's past.",
+	}, func(ctx context.Context, _ *sdkmcp.CallToolRequest, args memoryRef) (*sdkmcp.CallToolResult, historyResult, error) {
+		projectID, err := resolve(ctx, args.Project)
+		if err != nil {
+			return nil, historyResult{}, err
+		}
+		id, err := uuid.Parse(args.MemoryID)
+		if err != nil {
+			return nil, historyResult{}, err
+		}
+		list, err := deps.Memories.History(ctx, principalID, projectID, id)
+		if err != nil {
+			return nil, historyResult{}, err
+		}
+		var who []*uuid.UUID
+		for _, v := range list {
+			who = append(who, v.WrittenBy)
+		}
+		people, err := deps.Memories.Names(ctx, principalID, who)
+		if err != nil {
+			return nil, historyResult{}, err
+		}
+		out := historyResult{Versions: []memoryVersionResult{}}
+		for _, v := range list {
+			vr := memoryVersionResult{Version: v.Version, Current: v.Current, Kind: v.Kind, Title: v.Title, Body: v.Body,
+				Branch: v.Branch, TicketKey: v.TicketKey, Tags: v.Tags, ByAgent: v.WrittenVia, At: v.WrittenAt.Format(time.RFC3339)}
+			if v.WrittenBy != nil {
+				vr.By = people[*v.WrittenBy].Name
+			}
+			out.Versions = append(out.Versions, vr)
+		}
+		return nil, out, nil
 	})
 
 	// filterArgs are the metadata filters list and search share.

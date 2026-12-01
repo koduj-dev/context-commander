@@ -130,13 +130,73 @@ func TestAMemoryWrittenByOneAgentIsFoundByTheNext(t *testing.T) {
 		t.Error("a stale edit was accepted")
 	}
 	replacement := callTool[memoryToolResult](t, ctx, a, "memory.create", map[string]any{"project": project, "kind": "decision", "title": "Queue webhooks by event_seq"})
-	retired := callTool[memoryToolResult](t, ctx, a, "memory.supersede", map[string]any{
+	// A replacement without a reason is refused (docs/adr/0045).
+	noReason, err := a.CallTool(ctx, &sdkmcp.CallToolParams{Name: "memory.supersede", Arguments: map[string]any{
 		"project": project, "memory_id": created.ID, "superseded_by": replacement.ID,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !noReason.IsError {
+		t.Error("a replacement without a reason was accepted")
+	}
+	retired := callTool[supersedeToolResult](t, ctx, a, "memory.supersede", map[string]any{
+		"project": project, "memory_id": created.ID, "superseded_by": replacement.ID, "reason": "ordering by event_seq fixes it",
 	})
-	if retired.Status != "superseded" || retired.SupersededBy != replacement.ID {
+	if retired.Outcome != "accepted" || retired.Memory.Status != "superseded" || retired.Memory.SupersededBy != replacement.ID {
 		t.Errorf("retired %+v", retired)
 	}
 	if active := callToolList[memoryToolResult](t, ctx, a, "memory.list", map[string]any{"project": project}); len(active) != 1 || active[0].ID != replacement.ID {
 		t.Errorf("active after superseding = %+v", active)
 	}
+
+	// An agent replacing a decision only proposes it; the decision stands.
+	newer := callTool[memoryToolResult](t, ctx, a, "memory.create", map[string]any{"project": project, "kind": "decision", "title": "Use an outbox for webhooks"})
+	proposed := callTool[supersedeToolResult](t, ctx, a, "memory.supersede", map[string]any{
+		"project": project, "memory_id": replacement.ID, "superseded_by": newer.ID, "reason": "an outbox survives restarts",
+	})
+	if proposed.Outcome != "proposed" || proposed.Memory.Status != "active" || proposed.Next == "" || proposed.SupersessionID == "" {
+		t.Errorf("proposed %+v", proposed)
+	}
+
+	// The lineage, from either end, and the history, readable by the reader.
+	lin := callTool[lineageToolResult](t, ctx, b, "memory.lineage", map[string]any{"project": project, "memory_id": created.ID})
+	reasons := map[string]string{}
+	for _, l := range lin.Links {
+		reasons[l.Status] = l.Reason
+		if l.By == "" {
+			t.Errorf("a link without its author: %+v", l)
+		}
+	}
+	if len(lin.Memories) != 3 || reasons["accepted"] != "ordering by event_seq fixes it" || reasons["proposed"] != "an outbox survives restarts" {
+		t.Errorf("lineage %+v", lin)
+	}
+	hist := callTool[struct {
+		Versions []struct {
+			Version int    `json:"version"`
+			Current bool   `json:"current"`
+			Title   string `json:"title"`
+		} `json:"versions"`
+	}](t, ctx, b, "memory.history", map[string]any{"project": project, "memory_id": created.ID})
+	if len(hist.Versions) != 2 || !hist.Versions[0].Current || hist.Versions[0].Title != newTitle || hist.Versions[1].Version != 1 {
+		t.Errorf("history %+v", hist)
+	}
+}
+
+type lineageToolResult struct {
+	Memories []struct{ ID, Status string } `json:"memories"`
+	Links    []struct {
+		Old    string `json:"old"`
+		New    string `json:"new"`
+		Status string `json:"status"`
+		Reason string `json:"reason"`
+		By     string `json:"by"`
+	} `json:"links"`
+}
+
+type supersedeToolResult struct {
+	Outcome        string           `json:"outcome"`
+	SupersessionID string           `json:"supersession_id"`
+	Next           string           `json:"next"`
+	Memory         memoryToolResult `json:"memory"`
 }

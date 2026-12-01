@@ -111,8 +111,12 @@ func (s *Store) RevokePersonalAgent(ctx context.Context, tx pgx.Tx, principalID,
 	return nil
 }
 
-// isBrowserSession reports whether clientID is a browser session of a user
-// principal principalID.
+// IsBrowserSession reports whether clientID is a browser session of the user
+// principal principalID: a person in the interface, not a token.
+func IsBrowserSession(ctx context.Context, tx pgx.Tx, principalID uuid.UUID, clientID *uuid.UUID) (bool, error) {
+	return isBrowserSession(ctx, tx, principalID, clientID)
+}
+
 func isBrowserSession(ctx context.Context, tx pgx.Tx, principalID uuid.UUID, clientID *uuid.UUID) (bool, error) {
 	if clientID == nil {
 		return false, nil

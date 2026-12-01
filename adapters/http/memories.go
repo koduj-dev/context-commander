@@ -324,7 +324,7 @@ func (d Deps) updateMemory(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	m, err := d.Memories.Update(r.Context(), principalIDFrom(r.Context()), projectFrom(r.Context()).ID, id, u)
+	m, err := d.Memories.Update(r.Context(), principalIDFrom(r.Context()), clientIDFrom(r.Context()), projectFrom(r.Context()).ID, id, u)
 	if err != nil {
 		writeDomainError(w, r, err)
 		return
@@ -332,8 +332,8 @@ func (d Deps) updateMemory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, memoryFrom(m))
 }
 
-// setMemoryStatus archives, reactivates or supersedes a memory: with
-// superseded_by it supersedes, otherwise it sets status.
+// setMemoryStatus archives or reactivates a memory. Superseding has its own
+// endpoint, because it needs a replacement and a reason (docs/adr/0045).
 func (d Deps) setMemoryStatus(w http.ResponseWriter, r *http.Request) {
 	id, ok := uuidParam(w, r, "memoryID")
 	if !ok {
@@ -347,14 +347,12 @@ func (d Deps) setMemoryStatus(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", "could not decode request body")
 		return
 	}
-	principalID, projectID := principalIDFrom(r.Context()), projectFrom(r.Context()).ID
-	var m memories.Memory
-	var err error
 	if req.SupersededBy != nil {
-		m, err = d.Memories.Supersede(r.Context(), principalID, projectID, id, *req.SupersededBy)
-	} else {
-		m, err = d.Memories.SetStatus(r.Context(), principalID, projectID, id, req.Status)
+		writeError(w, http.StatusBadRequest, "invalid_request",
+			"supersede with POST .../memories/{id}/supersede {\"by\": ..., \"reason\": ...}: a replacement needs a reason")
+		return
 	}
+	m, err := d.Memories.SetStatus(r.Context(), principalIDFrom(r.Context()), projectFrom(r.Context()).ID, id, req.Status)
 	if err != nil {
 		writeDomainError(w, r, err)
 		return
@@ -362,14 +360,169 @@ func (d Deps) setMemoryStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, memoryFrom(m))
 }
 
-func (d Deps) deleteMemory(w http.ResponseWriter, r *http.Request) {
+type supersessionResponse struct {
+	ID             uuid.UUID  `json:"id"`
+	Old            uuid.UUID  `json:"old"`
+	New            uuid.UUID  `json:"new"`
+	Status         string     `json:"status"`
+	Reason         string     `json:"reason,omitempty"`
+	CreatedBy      *uuid.UUID `json:"created_by,omitempty"`
+	CreatedByAgent string     `json:"created_by_agent,omitempty"`
+	CreatedAt      string     `json:"created_at"`
+	DecidedBy      *uuid.UUID `json:"decided_by,omitempty"`
+	DecidedAt      *string    `json:"decided_at,omitempty"`
+	Note           string     `json:"note,omitempty"`
+}
+
+func supersessionFrom(sp memories.Supersession) supersessionResponse {
+	out := supersessionResponse{ID: sp.ID, Old: sp.Old, New: sp.New, Status: sp.Status, Reason: sp.Reason,
+		CreatedBy: sp.CreatedBy, CreatedByAgent: sp.CreatedVia, CreatedAt: sp.CreatedAt.Format(time.RFC3339),
+		DecidedBy: sp.DecidedBy, Note: sp.Note}
+	if sp.DecidedAt != nil {
+		s := sp.DecidedAt.Format(time.RFC3339)
+		out.DecidedAt = &s
+	}
+	return out
+}
+
+// supersedeMemory is POST .../memories/{memoryID}/supersede {by, reason}:
+// the memory is replaced by another, and the reason is kept. A decision
+// replaced through a token is only proposed; the answer's status says
+// which (docs/adr/0045).
+func (d Deps) supersedeMemory(w http.ResponseWriter, r *http.Request) {
 	id, ok := uuidParam(w, r, "memoryID")
 	if !ok {
 		return
 	}
-	if err := d.Memories.Delete(r.Context(), principalIDFrom(r.Context()), clientIDFrom(r.Context()), projectFrom(r.Context()).ID, id); err != nil {
+	var req struct {
+		By     uuid.UUID `json:"by"`
+		Reason string    `json:"reason"`
+	}
+	if err := decodeJSONBody(w, r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", "could not decode request body")
+		return
+	}
+	sp, err := d.Memories.Supersede(r.Context(), principalIDFrom(r.Context()), clientIDFrom(r.Context()), projectFrom(r.Context()).ID, id, req.By, req.Reason)
+	if err != nil {
 		writeDomainError(w, r, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	writeJSON(w, http.StatusCreated, supersessionFrom(sp))
+}
+
+// decideSupersession is POST .../memories/supersessions/{supersessionID}/accept
+// or /reject {note}. A person in the interface only.
+func (d Deps) decideSupersession(accept bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := uuidParam(w, r, "supersessionID")
+		if !ok {
+			return
+		}
+		var req struct {
+			Note string `json:"note"`
+		}
+		if r.ContentLength != 0 {
+			if err := decodeJSONBody(w, r, &req); err != nil {
+				writeError(w, http.StatusBadRequest, "invalid_request", "could not decode request body")
+				return
+			}
+		}
+		sp, err := d.Memories.Decide(r.Context(), principalIDFrom(r.Context()), clientIDFrom(r.Context()), projectFrom(r.Context()).ID, id, accept, req.Note)
+		if err != nil {
+			writeDomainError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, supersessionFrom(sp))
+	}
+}
+
+type lineageMemoryResponse struct {
+	ID        uuid.UUID `json:"id"`
+	Kind      string    `json:"kind"`
+	Status    string    `json:"status"`
+	Title     string    `json:"title"`
+	CreatedBy uuid.UUID `json:"created_by"`
+	CreatedAt string    `json:"created_at"`
+}
+
+// memoryLineage is GET .../memories/{memoryID}/lineage: the chain of
+// replacements around the memory, both ways, with reasons.
+func (d Deps) memoryLineage(w http.ResponseWriter, r *http.Request) {
+	id, ok := uuidParam(w, r, "memoryID")
+	if !ok {
+		return
+	}
+	principalID := principalIDFrom(r.Context())
+	l, err := d.Memories.Lineage(r.Context(), principalID, projectFrom(r.Context()).ID, id)
+	if err != nil {
+		writeDomainError(w, r, err)
+		return
+	}
+	mem := make([]lineageMemoryResponse, len(l.Memories))
+	var who []*uuid.UUID
+	for i, m := range l.Memories {
+		mem[i] = lineageMemoryResponse{ID: m.ID, Kind: m.Kind, Status: m.Status, Title: m.Title, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt.Format(time.RFC3339)}
+		c := m.CreatedBy
+		who = append(who, &c)
+	}
+	links := make([]supersessionResponse, len(l.Links))
+	for i, sp := range l.Links {
+		links[i] = supersessionFrom(sp)
+		who = append(who, sp.CreatedBy, sp.DecidedBy)
+	}
+	people, err := d.Memories.Names(r.Context(), principalID, who)
+	if err != nil {
+		writeDomainError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"memories": mem, "links": links, "truncated": l.Truncated, "people": memoryPeopleFrom(people)})
+}
+
+type memoryVersionResponse struct {
+	Version        int        `json:"version"`
+	Current        bool       `json:"current,omitempty"`
+	Kind           string     `json:"kind"`
+	Title          string     `json:"title"`
+	Body           string     `json:"body"`
+	Branch         string     `json:"branch,omitempty"`
+	TicketKey      string     `json:"ticket_key,omitempty"`
+	TicketURL      string     `json:"ticket_url,omitempty"`
+	Tags           []string   `json:"tags"`
+	Assignee       *uuid.UUID `json:"assignee,omitempty"`
+	WrittenBy      *uuid.UUID `json:"written_by,omitempty"`
+	WrittenByAgent string     `json:"written_by_agent,omitempty"`
+	WrittenAt      string     `json:"written_at"`
+}
+
+// memoryVersions is GET .../memories/{memoryID}/versions: every version,
+// the current one first.
+func (d Deps) memoryVersions(w http.ResponseWriter, r *http.Request) {
+	id, ok := uuidParam(w, r, "memoryID")
+	if !ok {
+		return
+	}
+	principalID := principalIDFrom(r.Context())
+	list, err := d.Memories.History(r.Context(), principalID, projectFrom(r.Context()).ID, id)
+	if err != nil {
+		writeDomainError(w, r, err)
+		return
+	}
+	out := make([]memoryVersionResponse, len(list))
+	var who []*uuid.UUID
+	for i, v := range list {
+		tags := v.Tags
+		if tags == nil {
+			tags = []string{}
+		}
+		out[i] = memoryVersionResponse{Version: v.Version, Current: v.Current, Kind: v.Kind, Title: v.Title, Body: v.Body,
+			Branch: v.Branch, TicketKey: v.TicketKey, TicketURL: v.TicketURL, Tags: tags, Assignee: v.Assignee,
+			WrittenBy: v.WrittenBy, WrittenByAgent: v.WrittenVia, WrittenAt: v.WrittenAt.Format(time.RFC3339)}
+		who = append(who, v.WrittenBy, v.Assignee)
+	}
+	people, err := d.Memories.Names(r.Context(), principalID, who)
+	if err != nil {
+		writeDomainError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": out, "people": memoryPeopleFrom(people)})
 }

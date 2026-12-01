@@ -240,13 +240,45 @@ func (s *Service) exportMemories(ctx context.Context, principalID, projectID uui
 		if err != nil {
 			return err
 		}
+		history, err := s.memories.History(ctx, principalID, projectID, m.ID)
+		if err != nil {
+			return err
+		}
+		var versions []MemoryVersion
+		var writtenBy string
+		var writtenAt *time.Time
+		for i := len(history) - 1; i >= 0; i-- { // oldest first
+			v := history[i]
+			if v.Current {
+				at := v.WrittenAt
+				writtenBy, writtenAt = who.ptr(v.WrittenBy), &at
+				continue
+			}
+			versions = append(versions, MemoryVersion{Version: v.Version, Kind: v.Kind, Title: v.Title, Body: v.Body,
+				Branch: v.Branch, TicketKey: v.TicketKey, TicketURL: v.TicketURL, Tags: v.Tags,
+				Assignee: who.ptr(v.Assignee), WrittenBy: who.ptr(v.WrittenBy), WrittenAt: v.WrittenAt})
+		}
 		out = append(out, Memory{ID: full.ID.String(), Kind: full.Kind, Status: full.Status, Title: full.Title, Body: full.Body,
 			Branch: full.Branch, TicketKey: full.TicketKey, TicketURL: full.TicketURL, Tags: full.Tags,
 			Assignee: who.ptr(full.Assignee), PlanID: str(full.PlanID), PlanItemID: str(full.PlanItemID),
-			SupersededBy: str(full.SupersededBy), CreatedBy: who.id(full.CreatedBy), CreatedAt: full.CreatedAt, UpdatedAt: full.UpdatedAt})
+			SupersededBy: str(full.SupersededBy), CreatedBy: who.id(full.CreatedBy), CreatedAt: full.CreatedAt, UpdatedAt: full.UpdatedAt,
+			Version: full.Version, Versions: versions, WrittenBy: writtenBy, WrittenAt: writtenAt})
 		return nil
 	})
 	if err != nil {
+		return 0, err
+	}
+	links, err := s.memories.Supersessions(ctx, principalID, projectID)
+	if err != nil {
+		return 0, err
+	}
+	lineage := make([]Supersession, 0, len(links))
+	for _, l := range links {
+		lineage = append(lineage, Supersession{ID: l.ID.String(), Old: l.Old.String(), New: l.New.String(), Status: l.Status,
+			Reason: l.Reason, CreatedBy: who.ptr(l.CreatedBy), CreatedAt: l.CreatedAt, DecidedBy: who.ptr(l.DecidedBy),
+			DecidedAt: l.DecidedAt, Note: l.Note})
+	}
+	if err := a.json(fileLineage, lineage); err != nil {
 		return 0, err
 	}
 	return len(out), a.json(fileMemories, nonNil(out))

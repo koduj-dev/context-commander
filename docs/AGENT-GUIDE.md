@@ -154,9 +154,19 @@ who solved it. That metadata is how your colleagues find them.
   `ticket_key`/`ticket_url` whenever you know them. Do not write a memory
   for routine progress. That belongs on the plan step.
 - **When a memory stops being true**, write the new one and call
-  `memory.supersede` on the old one. Do not leave two memories that
-  contradict each other. A superseded memory stays readable, but it drops
-  out of the default list and search.
+  `memory.supersede` on the old one with a `reason`: what changed, what
+  you learned. Do not leave two memories that contradict each other. A
+  superseded memory stays readable, but it drops out of the default list
+  and search. Nothing is ever deleted
+  ([ADR 0045](adr/0045-memories-never-disappear.md)).
+- **Decisions are the team's.** You can replace a fact yourself, but when
+  you supersede a decision it is only *proposed*. The old decision stays in
+  force until a person accepts your proposal in the interface. Tell your
+  user you proposed it.
+- **When you land on a superseded memory, or before acting on a
+  decision**, `memory.lineage` shows what replaced what and why, and
+  whether a replacement is in force or only proposed. `memory.history`
+  shows what a memory said before it was corrected.
 - **Branch, ticket and tags are stored as plaintext**, so they can be
   filtered. Keep anything sensitive in the title and body, which are
   encrypted, and never put credentials in a ticket URL.
