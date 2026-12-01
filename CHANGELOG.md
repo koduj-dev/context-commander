@@ -6,6 +6,22 @@ All notable changes to Context Commander are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.6] — 2026-12-01
+
+The connect-your-agent release: a personal agent that works as you in every
+project you can reach, set up in one step with the command handed over, and
+named next to you in presence, on memories and in the change feed (plan step
+moves and the audit trail still name only you). Plus two fixes from the
+first real installation.
+
+### Upgrading
+
+- **Migration 000052 runs on start.** It adds a nullable column to
+  `client_credentials`; existing tokens are unaffected and stay plain tokens.
+- **Personal agents are not listed under Access tokens**, and
+  `GET /v1/me/tokens` leaves them out; they are under *My agents* and
+  `GET /v1/me/agents`.
+
 ### Added
 
 - **Personal agents.** *My agents* creates a named token that works as you,
@@ -26,6 +42,12 @@ All notable changes to Context Commander are documented here. The format follows
   panels**, so the four numbers sat on the page as bare text, unlike the
   same row in the administration. Each now sits in its own panel, and the
   dashboard's row keeps the usual gap to the panels below.
+
+### Changed
+
+- **Development:** the compose Postgres listens on `localhost:15432`
+  (`CC_DEV_PG_PORT`), leaving 5432 to a Postgres installed on the same
+  machine. Update a local `CC_DATABASE_URL` that pointed at 5432.
 
 ## [0.1.0-beta.5] — 2026-11-20
 
@@ -1861,7 +1883,8 @@ database forward. Install it as described in
   by `Create`/`Delete` (`internal/secrets/reference.go`,
   `internal/secrets/service.go`).
 
-[Unreleased]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.5...HEAD
+[Unreleased]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.6...HEAD
+[0.1.0-beta.6]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.5...v0.1.0-beta.6
 [0.1.0-beta.5]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.4...v0.1.0-beta.5
 [0.1.0-beta.4]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.3...v0.1.0-beta.4
 [0.1.0-beta.3]: https://github.com/koduj-dev/context-commander/compare/v0.1.0-beta.2...v0.1.0-beta.3
