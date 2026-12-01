@@ -235,7 +235,7 @@ func (s *Service) IssueCredentialFor(
 			return err
 		}
 		var err error
-		token, cred, err = s.identity.IssueCredential(ctx, tx, targetPrincipalID, clientType, expiresAt)
+		token, cred, err = s.identity.IssueToken(ctx, tx, targetPrincipalID, clientType, expiresAt)
 		return err
 	})
 	if err != nil {

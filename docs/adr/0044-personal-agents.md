@@ -38,6 +38,12 @@ Codex configuration with the token already in them. Agents are left out of
 
 **Only a person in the interface creates one** (a browser session). A token
 that could mint another token would outlive its own revocation.
+*Amended 2026-12-01 after a security review:* the "browser session" test
+trusts the credential's type, and two doors let a token get that type. One
+was a token issued with `client_type: "session"`. The other was exchanging
+an agent's token at `/v1/auth/token`. Both are closed
+(`identity.ValidateClientType`, `identity.CheckSessionExchange`), and
+migration 000054 revokes anything minted through them.
 
 **What it does is shown as "person · agent".** The principal stays the
 person. Wherever the record keeps the credential that acted, the agent's

@@ -6,6 +6,24 @@ All notable changes to Context Commander are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- **No token can pass for a person any more.** The checks that let only a
+  person in the interface do something trust credentials of type
+  `session`. The checks cover approving a skill, deleting an account or a
+  project, deciding about a memory, and creating a personal agent.
+  - `POST /v1/me/tokens` and the administrators' token endpoint accepted
+    `client_type: "session"`, so any token holder, an agent included, could
+    mint itself such a credential, even one that never expired. Both now
+    refuse `session` and `agent`.
+  - `POST /v1/auth/token` exchanged an agent's or a service principal's
+    token for a real session. It now accepts only a person's own token.
+  - Migration 000054 revokes every credential that could have been minted
+    that way.
+- **Go 1.27.4.** Releases were built with Go 1.27.0 and carried twelve
+  standard-library vulnerabilities in `net/http`, HTTP/2, `crypto/tls`,
+  `crypto/x509` and `net/textproto`, all reachable from the server.
+
 ### Added
 
 - **Memories never disappear.**

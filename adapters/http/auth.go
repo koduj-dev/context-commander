@@ -527,6 +527,21 @@ func (d Deps) signInWithToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Only a person's own token becomes a session: every "only a person"
+	// check trusts a session, so an agent's or a service principal's token
+	// must not buy one.
+	if err := db.WithoutPrincipal(r.Context(), d.Pool, func(tx pgx.Tx) error {
+		return identity.CheckSessionExchange(r.Context(), tx, cred)
+	}); err != nil {
+		if errors.Is(err, identity.ErrNotPersonToken) {
+			d.recordSignInFailure(r, "token sign-in presented an agent, service or session credential", security.KindAuthenticationFailed)
+			writeError(w, http.StatusForbidden, "not_a_person_token", identity.ErrNotPersonToken.Error())
+			return
+		}
+		internalError(w, r, err, "could not check the token")
+		return
+	}
+
 	// A session is issued rather than the PAT being reused as one: the PAT
 	// may never expire, and a browser session must.
 	d.issueSessionResponse(w, r, cred.PrincipalID)

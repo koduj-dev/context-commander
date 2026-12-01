@@ -139,6 +139,10 @@ func writeDomainError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusConflict, "conflict", err.Error())
 	case errors.Is(err, identity.ErrDeleteForbidden):
 		writeError(w, http.StatusForbidden, "forbidden", identity.ErrDeleteForbidden.Error())
+	case errors.Is(err, identity.ErrReservedClientType):
+		writeError(w, http.StatusBadRequest, "invalid_request", identity.ErrReservedClientType.Error())
+	case errors.Is(err, identity.ErrClientType):
+		writeError(w, http.StatusBadRequest, "invalid_request", identity.ErrClientType.Error())
 	case errors.Is(err, identity.ErrAgentName):
 		writeError(w, http.StatusBadRequest, "invalid_request", identity.ErrAgentName.Error())
 	case errors.Is(err, identity.ErrAgentExists):
