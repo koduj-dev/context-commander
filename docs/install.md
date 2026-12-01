@@ -136,6 +136,17 @@ sudo sh -c 'set -a; . /etc/context-commander/ccd.env; exec ccd bootstrap --email
 installation admin. The settings are loaded with `set -a; .` rather than
 passed as arguments, so the database password never shows up in `ps`.
 
+Give yourself a password too, to sign in to the interface:
+
+```bash
+sudo sh -c 'set -a; . /etc/context-commander/ccd.env; exec ccd user set-password --email you@example.com'
+```
+
+You can sign in with the token alone, but such a session cannot approve,
+accept or delete anything, because anything holding the token could make it
+([ADR 0046](adr/0046-only-a-sign-in-is-a-person.md)). For the same reason a
+first password cannot be set from a token in the interface.
+
 Then open <http://127.0.0.1:8490>, or carry on from step 3 of the
 [quickstart](quickstart.md#3-create-a-project).
 

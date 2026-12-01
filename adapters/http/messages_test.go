@@ -40,10 +40,7 @@ func newMessagesBench(t *testing.T, f *fixture, user string) *messagesBench {
 	body, _ := json.Marshal(map[string]string{"project": user + "/work", "name": "Work"})
 	f.mustDo(http.MethodPost, "/v1/projects", b.owner, body, http.StatusCreated, "create project")
 	b.agentID = f.tokenIDOf(b.owner)
-	signIn := f.post("/v1/auth/token", fmt.Sprintf(`{"token":%q}`, b.owner))
-	if b.cookie = signIn.sessionCookie(); b.cookie == nil {
-		t.Fatalf("sign in: %d %s", signIn.status, signIn.body)
-	}
+	b.cookie = f.signIn(b.owner)
 	return b
 }
 

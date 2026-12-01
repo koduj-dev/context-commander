@@ -43,7 +43,9 @@ trusts the credential's type, and two doors let a token get that type. One
 was a token issued with `client_type: "session"`. The other was exchanging
 an agent's token at `/v1/auth/token`. Both are closed
 (`identity.ValidateClientType`, `identity.CheckSessionExchange`), and
-migration 000054 revokes anything minted through them.
+migration 000054 revokes anything minted through them. A person's own token
+can still be exchanged, and [ADR 0046](0046-only-a-sign-in-is-a-person.md)
+makes such a session not count as the person.
 
 **What it does is shown as "person · agent".** The principal stays the
 person. Wherever the record keeps the credential that acted, the agent's

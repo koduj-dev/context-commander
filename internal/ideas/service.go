@@ -245,21 +245,11 @@ func nextPosition(ctx context.Context, tx pgx.Tx, projectID uuid.UUID) (int, err
 // whoever it belongs to — so the credential, not the role, is what tells a
 // person's click from an agent's call (docs/adr/0026).
 func requirePerson(ctx context.Context, tx pgx.Tx, principalID uuid.UUID, clientID *uuid.UUID) error {
-	if clientID == nil {
-		return ErrNeedsPerson
-	}
-	var kind, clientType string
-	err := tx.QueryRow(ctx,
-		`SELECT p.kind, c.client_type FROM client_credentials c JOIN principals p ON p.id = c.principal_id
-		 WHERE c.id = $1 AND c.principal_id = $2`, *clientID, principalID,
-	).Scan(&kind, &clientType)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNeedsPerson
-	}
+	ok, err := identity.IsPersonSignedIn(ctx, tx, principalID, clientID)
 	if err != nil {
-		return fmt.Errorf("ideas: read credential: %w", err)
+		return err
 	}
-	if kind != string(identity.PrincipalKindUser) || clientType != identity.SessionClientType {
+	if !ok {
 		return ErrNeedsPerson
 	}
 	return nil

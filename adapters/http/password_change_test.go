@@ -15,8 +15,14 @@ func TestTemporaryPasswordMustBeChanged(t *testing.T) {
 	bobToken := f.newUserWithToken("pw-bob@example.test")
 	bobUser := f.userIDByEmail("pw-bob@example.test")
 
+	// Only the administrator signed in themselves sets a password, not their
+	// token (docs/adr/0046).
 	f.mustDo(http.MethodPut, "/v1/installation/users/"+bobUser+"/password", admin,
-		[]byte(`{"password":"a temporary passphrase"}`), http.StatusNoContent, "admin sets a password")
+		[]byte(`{"password":"a temporary passphrase"}`), http.StatusForbidden, "admin's token sets a password")
+	if got := f.cookieDo(http.MethodPut, "/v1/installation/users/"+bobUser+"/password", f.signIn(admin),
+		`{"password":"a temporary passphrase"}`); got.status != http.StatusOK || got.body != `{"revoked_credentials":0}`+"\n" {
+		t.Fatalf("admin sets a password: %d %q", got.status, got.body)
+	}
 
 	r := f.post("/v1/auth/password", `{"email":"pw-bob@example.test","password":"a temporary passphrase"}`)
 	cookie := r.sessionCookie()

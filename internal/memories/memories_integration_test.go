@@ -115,7 +115,7 @@ func (f *fixture) session(m member) *uuid.UUID {
 	f.t.Helper()
 	id := uuid.New()
 	err := db.WithoutPrincipal(f.ctx, f.ownerPool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(f.ctx, `INSERT INTO client_credentials (id, principal_id, client_type, token_hash) VALUES ($1, $2, 'session', 'unused')`, id, m.principalID)
+		_, err := tx.Exec(f.ctx, `INSERT INTO client_credentials (id, principal_id, client_type, token_hash, signed_in_with) VALUES ($1, $2, 'session', 'unused', 'password')`, id, m.principalID)
 		return err
 	})
 	if err != nil {

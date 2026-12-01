@@ -45,7 +45,7 @@ func (s *Store) CreatePersonalAgent(
 	if name == "" || utf8.RuneCountInString(name) > MaxAgentName {
 		return "", PersonalAgent{}, ErrAgentName
 	}
-	ok, err := isBrowserSession(ctx, tx, principalID, clientID)
+	ok, err := IsPersonSignedIn(ctx, tx, principalID, clientID)
 	if err != nil {
 		return "", PersonalAgent{}, err
 	}
@@ -111,26 +111,34 @@ func (s *Store) RevokePersonalAgent(ctx context.Context, tx pgx.Tx, principalID,
 	return nil
 }
 
-// IsBrowserSession reports whether clientID is a browser session of the user
-// principal principalID: a person in the interface, not a token.
-func IsBrowserSession(ctx context.Context, tx pgx.Tx, principalID uuid.UUID, clientID *uuid.UUID) (bool, error) {
-	return isBrowserSession(ctx, tx, principalID, clientID)
-}
-
-func isBrowserSession(ctx context.Context, tx pgx.Tx, principalID uuid.UUID, clientID *uuid.UUID) (bool, error) {
+// IsPersonSignedIn reports whether clientID is a browser session of the user
+// principal principalID that the person began themselves: a password, a
+// passkey, the directory, single sign-on or first-run setup. It is the one
+// check behind everything only a person in the interface may do (approving
+// a skill, accepting an idea, deciding about a decision, deleting an
+// account or a project, creating a personal agent).
+//
+// A token is not a person, and neither is a session exchanged for one
+// (docs/adr/0046): an agent holding a person's token can make that session
+// as easily as the person can.
+func IsPersonSignedIn(ctx context.Context, tx pgx.Tx, principalID uuid.UUID, clientID *uuid.UUID) (bool, error) {
 	if clientID == nil {
 		return false, nil
 	}
 	var kind, clientType string
+	var method *string
 	err := tx.QueryRow(ctx,
-		`SELECT p.kind, c.client_type FROM client_credentials c JOIN principals p ON p.id = c.principal_id
+		`SELECT p.kind, c.client_type, c.signed_in_with FROM client_credentials c JOIN principals p ON p.id = c.principal_id
 		 WHERE c.id = $1 AND c.principal_id = $2`, *clientID, principalID,
-	).Scan(&kind, &clientType)
+	).Scan(&kind, &clientType, &method)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("identity: read credential: %w", err)
 	}
-	return kind == string(PrincipalKindUser) && clientType == SessionClientType, nil
+	if kind != string(PrincipalKindUser) || clientType != SessionClientType || method == nil {
+		return false, nil
+	}
+	return SignInMethod(*method).ProvesPerson(), nil
 }

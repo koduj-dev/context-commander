@@ -196,7 +196,7 @@ func (s *Service) Supersede(
 		}
 		sp.Status = SupersessionAccepted
 		if oldM.Kind == KindDecision {
-			person, err := identity.IsBrowserSession(ctx, tx, principalID, clientID)
+			person, err := identity.IsPersonSignedIn(ctx, tx, principalID, clientID)
 			if err != nil {
 				return err
 			}
@@ -273,7 +273,7 @@ func (s *Service) Decide(
 	}
 	var sp Supersession
 	err = db.WithPrincipal(ctx, s.pool, db.Principal{ID: principalID}, func(tx pgx.Tx) error {
-		person, err := identity.IsBrowserSession(ctx, tx, principalID, clientID)
+		person, err := identity.IsPersonSignedIn(ctx, tx, principalID, clientID)
 		if err != nil {
 			return err
 		}

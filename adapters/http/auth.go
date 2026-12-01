@@ -153,7 +153,7 @@ func (d Deps) signInWithPassword(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case err == nil:
-		d.issueSessionResponse(w, r, principal.ID)
+		d.issueSessionResponse(w, r, principal.ID, identity.SignInPassword)
 		return
 	case !errors.Is(err, identity.ErrInvalidCredentials):
 		internalError(w, r, err, "could not complete sign-in")
@@ -208,7 +208,7 @@ func (d Deps) directorySignIn(w http.ResponseWriter, r *http.Request, identifier
 			internalError(w, r, perr, "could not create an account for this directory user")
 			return true
 		}
-		d.issueSessionResponse(w, r, principal.ID)
+		d.issueSessionResponse(w, r, principal.ID, identity.SignInLDAP)
 		return true
 
 	case errors.Is(err, directory.ErrNoSuchUser), errors.Is(err, directory.ErrInvalidCredentials):
@@ -255,8 +255,8 @@ func (d Deps) recordSignInFailure(r *http.Request, reason string, kind security.
 // issueSessionResponse mints a session, sets the cookie and describes who the
 // caller now is. Shared by password sign-in and by first-run setup, which
 // must leave the new administrator signed in rather than at a login form.
-func (d Deps) issueSessionResponse(w http.ResponseWriter, r *http.Request, principalID uuid.UUID) {
-	expires, err := d.startSession(w, r, principalID)
+func (d Deps) issueSessionResponse(w http.ResponseWriter, r *http.Request, principalID uuid.UUID, method identity.SignInMethod) {
+	expires, err := d.startSession(w, r, principalID, method)
 	if err != nil {
 		internalError(w, r, err, "could not start a session")
 		return
@@ -280,8 +280,8 @@ func (d Deps) issueSessionResponse(w http.ResponseWriter, r *http.Request, princ
 // copied it before is the reason someone signs in again. Every sign-in goes
 // through here (password, directory, token, first-run setup, OIDC), so they
 // all behave the same.
-func (d Deps) startSession(w http.ResponseWriter, r *http.Request, principalID uuid.UUID) (time.Time, error) {
-	token, cred, err := identity.IssueSession(r.Context(), d.Pool, principalID)
+func (d Deps) startSession(w http.ResponseWriter, r *http.Request, principalID uuid.UUID, method identity.SignInMethod) (time.Time, error) {
+	token, cred, err := identity.IssueSession(r.Context(), d.Pool, principalID, method)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -466,7 +466,7 @@ func (d Deps) completeSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	d.issueSessionResponse(w, r, principalID)
+	d.issueSessionResponse(w, r, principalID, identity.SignInSetup)
 }
 
 // ---------------------------------------------------------------------------
@@ -544,7 +544,10 @@ func (d Deps) signInWithToken(w http.ResponseWriter, r *http.Request) {
 
 	// A session is issued rather than the PAT being reused as one: the PAT
 	// may never expire, and a browser session must.
-	d.issueSessionResponse(w, r, cred.PrincipalID)
+	// It is recorded as a token sign-in: it works like any session but does
+	// not pass the checks that need the person themselves (docs/adr/0046),
+	// because whoever holds the token, an agent included, can make one.
+	d.issueSessionResponse(w, r, cred.PrincipalID, identity.SignInToken)
 }
 
 // ---------------------------------------------------------------------------
@@ -558,11 +561,12 @@ type changePasswordRequest struct {
 
 // changeOwnPassword sets or replaces the caller's own password.
 //
-// The current password is required when one exists and not when it does not —
-// which is how someone who signed in with a PAT sets their first password
-// without an administrator. It is not a hole: the caller already holds a
-// valid credential for this account, which is a stronger proof than knowing
-// the old password.
+// The current password is required when one exists. Setting a first
+// password takes the person themselves (docs/adr/0046): a session from a
+// password-less account's single sign-on or passkey, not a token. A token
+// would let an agent holding it give the account a password, sign in with
+// it, and pass every check that needs a person. Someone with only a token
+// asks an administrator, or an operator runs `ccd user set-password`.
 func (d Deps) changeOwnPassword(w http.ResponseWriter, r *http.Request) {
 	var req changePasswordRequest
 	if err := decodeJSONBody(w, r, &req); err != nil {
@@ -607,6 +611,24 @@ func (d Deps) changeOwnPassword(w http.ResponseWriter, r *http.Request) {
 		}
 		internalError(w, r, err, "could not read the current password")
 		return
+	}
+
+	if !hasPassword {
+		var person bool
+		err := db.WithoutPrincipal(r.Context(), d.Pool, func(tx pgx.Tx) error {
+			var err error
+			person, err = identity.IsPersonSignedIn(r.Context(), tx, principalID, clientIDFrom(r.Context()))
+			return err
+		})
+		if err != nil {
+			internalError(w, r, err, "could not check how you signed in")
+			return
+		}
+		if !person {
+			writeError(w, http.StatusForbidden, "needs_person",
+				"setting a first password needs you signed in with single sign-on, the directory or a passkey, not a token; ask an administrator to set one")
+			return
+		}
 	}
 
 	if hasPassword {

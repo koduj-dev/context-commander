@@ -8,9 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/koduj-dev/context-commander/internal/db"
+	"github.com/koduj-dev/context-commander/internal/identity"
 )
 
 // cookieDo sends a browser-session request.
@@ -24,12 +26,50 @@ func (f *fixture) cookieDo(method, path string, cookie *http.Cookie, body string
 	return f.send(req)
 }
 
+// signIn signs the token's owner in to the interface the way a person does,
+// with a password, so the session passes the checks that need a person
+// (docs/adr/0046). The password is set here, as an operator would with
+// `ccd user set-password`.
 func (f *fixture) signIn(token string) *http.Cookie {
+	f.t.Helper()
+	credentialID, _, err := identity.ParseToken(token)
+	if err != nil {
+		f.t.Fatalf("sign in: parse token: %v", err)
+	}
+	const password = "a person's own password"
+	hash, err := identity.HashPassword(password)
+	if err != nil {
+		f.t.Fatalf("sign in: hash: %v", err)
+	}
+	var email string
+	err = db.WithoutPrincipal(context.Background(), f.ownerPool, func(tx pgx.Tx) error {
+		var userID uuid.UUID
+		if err := tx.QueryRow(context.Background(),
+			`SELECT u.id, u.email FROM client_credentials c JOIN principals p ON p.id = c.principal_id
+			 JOIN users u ON u.id = p.user_id WHERE c.id = $1`, credentialID).Scan(&userID, &email); err != nil {
+			return err
+		}
+		return identity.NewStore().SetPassword(context.Background(), tx, userID, hash)
+	})
+	if err != nil {
+		f.t.Fatalf("sign in: set password: %v", err)
+	}
+	r := f.post("/v1/auth/password", fmt.Sprintf(`{"email":%q,"password":%q}`, email, password))
+	c := r.sessionCookie()
+	if c == nil {
+		f.t.Fatalf("sign in: %d %s", r.status, r.body)
+	}
+	return c
+}
+
+// signInWithToken exchanges a token for a session, which works but does not
+// pass for a person.
+func (f *fixture) signInWithToken(token string) *http.Cookie {
 	f.t.Helper()
 	r := f.post("/v1/auth/token", fmt.Sprintf(`{"token":%q}`, token))
 	c := r.sessionCookie()
 	if c == nil {
-		f.t.Fatalf("sign in: %d %s", r.status, r.body)
+		f.t.Fatalf("sign in with token: %d %s", r.status, r.body)
 	}
 	return c
 }

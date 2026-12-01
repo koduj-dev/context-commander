@@ -184,13 +184,13 @@ func TestExportThenImportIntoAnotherInstallation(t *testing.T) {
 	// alice, in the interface, replaces the decision; bob then corrects the
 	// replacement twice, and an agent proposes replacing it again.
 	aliceSession := uuid.New()
-	src.exec(`INSERT INTO client_credentials (id, principal_id, client_type, token_hash) VALUES ($1, $2, 'session', 'unused')`, aliceSession, alice)
+	src.exec(`INSERT INTO client_credentials (id, principal_id, client_type, token_hash, signed_in_with) VALUES ($1, $2, 'session', 'unused', 'password')`, aliceSession, alice)
 	if _, err := src.memories.Supersede(ctx, alice, &aliceSession, p, old.ID, repl.ID, "plaintext vectors leak content"); err != nil {
 		t.Fatal(err)
 	}
 	// A decision's words change only in the interface, so bob edits there.
 	bobSession := uuid.New()
-	src.exec(`INSERT INTO client_credentials (id, principal_id, client_type, token_hash) VALUES ($1, $2, 'session', 'unused')`, bobSession, bob)
+	src.exec(`INSERT INTO client_credentials (id, principal_id, client_type, token_hash, signed_in_with) VALUES ($1, $2, 'session', 'unused', 'password')`, bobSession, bob)
 	for i, title := range []string{"Vectors stay encrypted at rest", "Vectors stay encrypted"} {
 		if _, err := src.memories.Update(ctx, bob, &bobSession, p, repl.ID, memories.Update{ExpectedVersion: i + 1, Title: &title}); err != nil {
 			t.Fatal(err)

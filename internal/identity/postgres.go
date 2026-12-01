@@ -268,14 +268,16 @@ func (s *Store) GetCredential(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Cli
 	var cred ClientCredential
 	err := tx.QueryRow(ctx,
 		`SELECT c.id, c.principal_id, c.client_type, c.token_hash, c.created_at, c.last_used_at, c.expires_at, c.revoked_at,
-		        COALESCE(c.client_type = 'session' AND up.must_change, false)
+		        COALESCE(c.client_type = 'session' AND up.must_change, false),
+		        COALESCE(c.signed_in_with, '')
 		 FROM client_credentials c
 		 JOIN principals p ON p.id = c.principal_id
 		 LEFT JOIN user_passwords up ON up.user_id = p.user_id
 		 WHERE c.id = $1`,
 		id,
 	).Scan(&cred.ID, &cred.PrincipalID, &cred.ClientType, &cred.TokenHash,
-		&cred.CreatedAt, &cred.LastUsedAt, &cred.ExpiresAt, &cred.RevokedAt, &cred.PasswordChangeRequired)
+		&cred.CreatedAt, &cred.LastUsedAt, &cred.ExpiresAt, &cred.RevokedAt, &cred.PasswordChangeRequired,
+		&cred.SignedInWith)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ClientCredential{}, ErrNotFound
 	}
@@ -571,6 +573,22 @@ func (s *Store) listCredentials(ctx context.Context, tx pgx.Tx, where string, ar
 // holding the new password.
 func (s *Store) SetPassword(ctx context.Context, tx pgx.Tx, userID uuid.UUID, passwordHash string) error {
 	return s.setPassword(ctx, tx, userID, passwordHash, false)
+}
+
+// RevokeUserCredentials revokes every active credential of the user's
+// principal: sessions, tokens and personal agents. except, when set, is
+// kept (the caller's own credential). It returns how many it revoked.
+func (s *Store) RevokeUserCredentials(ctx context.Context, tx pgx.Tx, userID uuid.UUID, except *uuid.UUID) (int, error) {
+	tag, err := tx.Exec(ctx,
+		`UPDATE client_credentials SET revoked_at = now()
+		 WHERE revoked_at IS NULL
+		   AND principal_id IN (SELECT id FROM principals WHERE user_id = $1)
+		   AND ($2::uuid IS NULL OR id <> $2)`,
+		userID, except)
+	if err != nil {
+		return 0, fmt.Errorf("identity: revoke user credentials: %w", err)
+	}
+	return int(tag.RowsAffected()), nil
 }
 
 // SetTemporaryPassword stores a password its owner must replace at their

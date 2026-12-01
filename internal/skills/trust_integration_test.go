@@ -38,6 +38,9 @@ func (f *fixture) person(role string) (principal, user, session, token uuid.UUID
 		if err != nil {
 			return err
 		}
+		if _, err := tx.Exec(f.ctx, `UPDATE client_credentials SET signed_in_with = 'password' WHERE id = $1`, s.ID); err != nil {
+			return err
+		}
 		_, tk, err := st.IssueCredential(f.ctx, tx, principal, "cli", nil)
 		session, token = s.ID, tk.ID
 		return err

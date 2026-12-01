@@ -303,12 +303,52 @@ func TestCreateUserWithoutAPasswordLeavesNone(t *testing.T) {
 	}
 }
 
+// session issues a browser session for p begun with method.
+func (f *fixture) session(p principal, method identity.SignInMethod) *uuid.UUID {
+	f.t.Helper()
+	_, cred, err := identity.IssueSession(f.ctx, f.appPool, p.principalID, method)
+	if err != nil {
+		f.t.Fatalf("IssueSession(%s): %v", method, err)
+	}
+	return &cred.ID
+}
+
+// token issues a plain access token for p.
+func (f *fixture) token(p principal) uuid.UUID {
+	f.t.Helper()
+	var id uuid.UUID
+	err := db.WithoutPrincipal(f.ctx, f.appPool, func(tx pgx.Tx) error {
+		_, cred, err := f.identity.IssueToken(f.ctx, tx, p.principalID, "cli", nil)
+		id = cred.ID
+		return err
+	})
+	if err != nil {
+		f.t.Fatalf("IssueToken: %v", err)
+	}
+	return id
+}
+
+func (f *fixture) activeCredentials(p principal) int {
+	f.t.Helper()
+	var n int
+	err := db.WithoutPrincipal(f.ctx, f.ownerPool, func(tx pgx.Tx) error {
+		return tx.QueryRow(f.ctx,
+			`SELECT count(*) FROM client_credentials WHERE principal_id = $1 AND revoked_at IS NULL`,
+			p.principalID).Scan(&n)
+	})
+	if err != nil {
+		f.t.Fatalf("count credentials: %v", err)
+	}
+	return n
+}
+
 func TestSetUserPassword(t *testing.T) {
 	f := newFixture(t)
 	admin := f.newUser("admin@example.test")
 	f.grant(admin.userID)
 	target := f.newUser("target@example.test")
 	plain := f.newUser("plain@example.test")
+	adminSession := f.session(admin, identity.SignInPassword)
 
 	hash, err := identity.HashPassword("a password set by an admin")
 	if err != nil {
@@ -319,22 +359,52 @@ func TestSetUserPassword(t *testing.T) {
 		// It is the power to sign in as them. The same capability already
 		// issues a token for any principal, so this is not a new power — but
 		// it must not be a weaker check than that one.
-		err := f.svc.SetUserPassword(f.ctx, plain.principalID, plain.userID, target.userID, hash)
+		_, err := f.svc.SetUserPassword(f.ctx, plain.principalID, f.session(plain, identity.SignInPassword),
+			plain.userID, target.userID, hash, false)
 		if !errors.Is(err, installation.ErrForbidden) {
 			t.Errorf("err = %v, want ErrForbidden", err)
 		}
 	})
 
+	t.Run("an admin's token, or a session exchanged for one, cannot", func(t *testing.T) {
+		// A password leads to a session that passes for a person, so an
+		// agent holding the administrator's token must not be able to set
+		// one (docs/adr/0046).
+		tok := f.token(admin)
+		for name, client := range map[string]*uuid.UUID{
+			"token":             &tok,
+			"token session":     f.session(admin, identity.SignInToken),
+			"no credential":     nil,
+			"someone's session": f.session(plain, identity.SignInPassword),
+		} {
+			_, err := f.svc.SetUserPassword(f.ctx, admin.principalID, client, admin.userID, target.userID, hash, false)
+			if !errors.Is(err, installation.ErrNeedsPerson) {
+				t.Errorf("%s: err = %v, want ErrNeedsPerson", name, err)
+			}
+		}
+		if _, err := identity.AuthenticatePassword(f.ctx, f.appPool, "target@example.test", "a password set by an admin"); !errors.Is(err, identity.ErrInvalidCredentials) {
+			t.Errorf("a refused reset still set the password: err = %v", err)
+		}
+	})
+
 	t.Run("an unknown user is not found, not a constraint error", func(t *testing.T) {
-		err := f.svc.SetUserPassword(f.ctx, admin.principalID, admin.userID, uuid.New(), hash)
+		_, err := f.svc.SetUserPassword(f.ctx, admin.principalID, adminSession, admin.userID, uuid.New(), hash, false)
 		if !errors.Is(err, identity.ErrNotFound) {
 			t.Errorf("err = %v, want identity.ErrNotFound", err)
 		}
 	})
 
-	t.Run("an admin sets it and the person can sign in", func(t *testing.T) {
-		if err := f.svc.SetUserPassword(f.ctx, admin.principalID, admin.userID, target.userID, hash); err != nil {
+	t.Run("an admin sets it, the person can sign in, and their tokens stay", func(t *testing.T) {
+		f.token(target)
+		f.session(target, identity.SignInPassword)
+		before := f.activeCredentials(target)
+		revoked, err := f.svc.SetUserPassword(f.ctx, admin.principalID, adminSession, admin.userID, target.userID, hash, false)
+		if err != nil {
 			t.Fatalf("SetUserPassword: %v", err)
+		}
+		if revoked != 0 || f.activeCredentials(target) != before {
+			t.Errorf("a reset without the choice revoked credentials: revoked = %d, active %d -> %d",
+				revoked, before, f.activeCredentials(target))
 		}
 		if _, err := identity.AuthenticatePassword(f.ctx, f.appPool, "target@example.test", "a password set by an admin"); err != nil {
 			t.Errorf("the target cannot sign in with the password just set: %v", err)
@@ -346,7 +416,7 @@ func TestSetUserPassword(t *testing.T) {
 		if err != nil {
 			t.Fatalf("HashPassword: %v", err)
 		}
-		if err := f.svc.SetUserPassword(f.ctx, admin.principalID, admin.userID, target.userID, replacement); err != nil {
+		if _, err := f.svc.SetUserPassword(f.ctx, admin.principalID, adminSession, admin.userID, target.userID, replacement, false); err != nil {
 			t.Fatalf("SetUserPassword: %v", err)
 		}
 		if _, err := identity.AuthenticatePassword(f.ctx, f.appPool, "target@example.test", "the replacement password"); err != nil {
@@ -354,6 +424,39 @@ func TestSetUserPassword(t *testing.T) {
 		}
 		if _, err := identity.AuthenticatePassword(f.ctx, f.appPool, "target@example.test", "a password set by an admin"); !errors.Is(err, identity.ErrInvalidCredentials) {
 			t.Errorf("the old password still works: err = %v", err)
+		}
+	})
+
+	t.Run("revoking ends every credential of that person and nobody else's", func(t *testing.T) {
+		f.token(plain)
+		plainBefore := f.activeCredentials(plain)
+		adminBefore := f.activeCredentials(admin)
+		want := f.activeCredentials(target)
+		if want == 0 {
+			t.Fatal("the target has no credentials to revoke; the test proves nothing")
+		}
+		revoked, err := f.svc.SetUserPassword(f.ctx, admin.principalID, adminSession, admin.userID, target.userID, hash, true)
+		if err != nil {
+			t.Fatalf("SetUserPassword: %v", err)
+		}
+		if revoked != want || f.activeCredentials(target) != 0 {
+			t.Errorf("revoked = %d, want %d; still active: %d", revoked, want, f.activeCredentials(target))
+		}
+		if f.activeCredentials(plain) != plainBefore || f.activeCredentials(admin) != adminBefore {
+			t.Error("revoking one person's credentials touched someone else's")
+		}
+	})
+
+	t.Run("an admin resetting their own account keeps the session doing it", func(t *testing.T) {
+		f.token(admin)
+		if _, err := f.svc.SetUserPassword(f.ctx, admin.principalID, adminSession, admin.userID, admin.userID, hash, true); err != nil {
+			t.Fatalf("SetUserPassword: %v", err)
+		}
+		if got := f.activeCredentials(admin); got != 1 {
+			t.Errorf("active credentials after resetting your own = %d, want 1 (the session doing it)", got)
+		}
+		if _, err := f.svc.SetUserPassword(f.ctx, admin.principalID, adminSession, admin.userID, target.userID, hash, false); err != nil {
+			t.Errorf("the session that did it no longer works: %v", err)
 		}
 	})
 }

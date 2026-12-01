@@ -86,6 +86,8 @@ export const de: Partial<Record<MessageKey, string>> = {
   "account.deleteButton": "Mein Konto löschen",
   "update.available": "Version {latest} ist verfügbar; diese Installation läuft mit {current}.",
   "update.notes": "Versionshinweise",
+  "auth.tokenSessionNote":
+    "Sie sind mit einem Zugriffstoken angemeldet. Sie können lesen und bearbeiten, aber Freigeben, Annehmen und Löschen erfordern eine Anmeldung mit Passwort, Passkey oder Single Sign-on, denn alles, was Ihr Token besitzt, könnte diese Sitzung erzeugen.",
   "account.password": "Passwort",
   "account.passwordLead":
     "Wird für die Anmeldung an dieser Oberfläche verwendet. Agenten und die Kommandozeile verwenden stattdessen Zugriffstoken, die separat verwaltet werden.",
@@ -98,7 +100,9 @@ export const de: Partial<Record<MessageKey, string>> = {
   "account.passwordMismatch": "Die beiden neuen Passwörter stimmen nicht überein.",
   "account.currentWrong": "Das aktuelle Passwort ist nicht korrekt.",
   "account.noPasswordYet":
-    "Dieses Konto hat noch kein Passwort. Sie sind mit einem Zugriffstoken angemeldet, und das genügt als Nachweis, um eines festzulegen.",
+    "Dieses Konto hat noch kein Passwort. Legen Sie eines fest, um sich auch damit anzumelden.",
+  "account.firstPasswordNeedsPerson":
+    "Dieses Konto hat kein Passwort, und Sie sind mit einem Zugriffstoken angemeldet. Ein erstes Passwort erfordert eine Anmeldung per Single Sign-on oder Passkey, denn alles, was Ihr Token besitzt, könnte es festlegen. Bitten Sie eine Administratorin oder einen Administrator, eines für Sie zu setzen. Eine Betreiberin oder ein Betreiber kann auf dem Server auch ccd user set-password ausführen.",
   "account.sessions": "Sitzungen",
   "account.sessionsLead":
     "Wo dieses Konto angemeldet ist. Eine Sitzung zu beenden macht ihr Cookie sofort ungültig, auf welchem Rechner es auch liegt.",
@@ -128,6 +132,8 @@ export const de: Partial<Record<MessageKey, string>> = {
   "error.forbidden.body":
     "Ihre Rolle in diesem Projekt umfasst nicht die Berechtigung, die dieser Bildschirm benötigt. Fragen Sie eine Eigentümerin oder einen Administrator, falls Sie sie haben sollten.",
   "error.notFound.title": "Nicht gefunden",
+  "error.needsPerson.body":
+    "Das kann nur eine Person, die mit Passwort, Passkey oder Single Sign-on angemeldet ist. Ein Token oder eine daraus gestartete Sitzung kann es nicht.",
   "error.notFound.body": "Das existiert entweder nicht oder ist für Sie nicht sichtbar.",
   "error.unavailable.title": "Der Server antwortet nicht",
   "error.unavailable.body": "Es wurde nichts geändert. Versuchen Sie es gleich noch einmal.",
@@ -361,6 +367,13 @@ export const de: Partial<Record<MessageKey, string>> = {
   "admin.setPassword": "Passwort setzen",
   "admin.setPasswordFor": "Passwort für {name} setzen",
   "admin.passwordSetFor": "Passwort gesetzt. {name} kann sich damit jetzt anmelden.",
+  "admin.resetAccess": "Sitzungen, Token und Agenten der Person",
+  "admin.resetKeepAccess": "Behalten",
+  "admin.resetRevokeAccess": "Alle widerrufen",
+  "admin.resetRevokeHelp":
+    "Meldet die Person überall ab und widerruft jedes Token und jeden persönlichen Agenten. Wählen Sie das, wenn das Konto in fremden Händen sein könnte.",
+  "admin.passwordResetRevoked":
+    "{count, plural, one {# Sitzung, Token oder Agent wurde widerrufen.} other {# Sitzungen, Token und Agenten wurden widerrufen.}}",
   "admin.setPasswordLead":
     "Das ist die Möglichkeit, sich als diese Person anzumelden — dasselbe wie ein Token für sie auszustellen, was dieser Bildschirm schon tut. Teilen Sie das Passwort auf einem anderen Weg mit; danach wird es nirgends mehr angezeigt.",
   "admin.createUserLead":

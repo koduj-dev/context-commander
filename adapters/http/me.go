@@ -33,6 +33,14 @@ type meResponse struct {
 	// and every other request answers 403 password_change_required
 	// (docs/adr/0041).
 	MustChangePassword bool `json:"must_change_password,omitempty"`
+	// SignedInWith is how this browser session began: password, passkey,
+	// ldap, oidc, setup or token. Absent for a token itself.
+	SignedInWith string `json:"signed_in_with,omitempty"`
+	// SignedInAsPerson says whether this request may do what only a person
+	// in the interface may: approving, accepting, deleting. A session from a
+	// token may not, and the interface says so before someone tries
+	// (docs/adr/0046).
+	SignedInAsPerson bool `json:"signed_in_as_person"`
 }
 
 // getMe resolves the authenticated caller's own identity — the web UI's
@@ -46,7 +54,12 @@ type meResponse struct {
 func (d Deps) getMe(w http.ResponseWriter, r *http.Request) {
 	principalID := principalIDFrom(r.Context())
 
-	resp := meResponse{MustChangePassword: passwordChangeRequiredFrom(r.Context())}
+	method := signedInWithFrom(r.Context())
+	resp := meResponse{
+		MustChangePassword: passwordChangeRequiredFrom(r.Context()),
+		SignedInWith:       string(method),
+		SignedInAsPerson:   method.ProvesPerson(),
+	}
 	var callerUserID *uuid.UUID
 	err := db.WithPrincipal(r.Context(), d.Pool, db.Principal{ID: principalID}, func(tx pgx.Tx) error {
 		identityStore := identity.NewStore()

@@ -19,6 +19,12 @@ import (
 // from ErrNotFound so an adapter can choose whether to leak existence).
 var ErrForbidden = errors.New("installation: forbidden")
 
+// ErrNeedsPerson is returned when an administrator's action that hands out
+// the power to sign in as somebody comes from a token, or from a session
+// exchanged for one, rather than from the administrator signed in
+// themselves (docs/adr/0046).
+var ErrNeedsPerson = errors.New("installation: only an administrator signed in to the interface can set a password")
+
 // Service is installation-admin's authorization chokepoint (docs/adr/0014):
 // every method checks admin status itself rather than trusting a caller to
 // have checked already. Every method takes both principalID (to set RLS
@@ -156,29 +162,56 @@ func (s *Service) CreateUser(
 // issues a token for any principal — and saying so is the point, because a
 // reader should not have to work out whether this widened anything.
 //
-// There is deliberately no "must change at next sign-in" flag. That needs a
-// column, a check on every authenticated request and a screen of its own, and
-// half of it is worse than none: a flag nothing enforces reads as a promise
-// the product does not keep. Recorded in NEXT.md instead.
+// The password is temporary: its owner replaces it at the next sign-in
+// (docs/adr/0041).
+//
+// Only the administrator signed in themselves may do it, not a token
+// (docs/adr/0046). A password leads to a session that passes every check
+// that needs a person, so an agent holding an administrator's token could
+// otherwise set one for any account, its administrator's included, and sign
+// in as them.
+//
+// revokeCredentials also ends the person's sessions and revokes their
+// tokens and personal agents, for when the account may be in someone else's
+// hands. It is a choice and not the default, because the commonest reason
+// for a reset is a forgotten password, and that should not cost someone
+// their agents. The caller's own current credential is kept, so an
+// administrator resetting their own account is not signed out mid-request.
+// revoked is how many credentials it ended.
 func (s *Service) SetUserPassword(
-	ctx context.Context, principalID, callerUserID, targetUserID uuid.UUID, passwordHash string,
-) error {
+	ctx context.Context, principalID uuid.UUID, clientID *uuid.UUID, callerUserID, targetUserID uuid.UUID,
+	passwordHash string, revokeCredentials bool,
+) (revoked int, err error) {
 	if err := s.checkCapability(ctx, principalID, callerUserID, CapCredentialManage); err != nil {
-		return err
+		return 0, err
 	}
-	err := db.WithPrincipal(ctx, s.pool, db.Principal{ID: principalID}, func(tx pgx.Tx) error {
+	err = db.WithPrincipal(ctx, s.pool, db.Principal{ID: principalID}, func(tx pgx.Tx) error {
+		person, err := identity.IsPersonSignedIn(ctx, tx, principalID, clientID)
+		if err != nil {
+			return err
+		}
+		if !person {
+			return ErrNeedsPerson
+		}
 		// Checked rather than assumed: SetPassword is an upsert keyed on
 		// user_id with a foreign key, so a stray id would fail on the
 		// constraint with a message about a relation nobody asked about.
 		if _, err := s.identity.GetUser(ctx, tx, targetUserID); err != nil {
 			return err
 		}
-		return s.identity.SetTemporaryPassword(ctx, tx, targetUserID, passwordHash)
+		if err := s.identity.SetTemporaryPassword(ctx, tx, targetUserID, passwordHash); err != nil {
+			return err
+		}
+		if revokeCredentials {
+			revoked, err = s.identity.RevokeUserCredentials(ctx, tx, targetUserID, clientID)
+			return err
+		}
+		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("installation: set user password: %w", err)
+		return 0, fmt.Errorf("installation: set user password: %w", err)
 	}
-	return nil
+	return revoked, nil
 }
 
 // CreateServicePrincipal registers a ServicePrincipal (an agent) and its

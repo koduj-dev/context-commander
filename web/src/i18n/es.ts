@@ -82,6 +82,8 @@ export const es: Partial<Record<MessageKey, string>> = {
   "account.deleteButton": "Eliminar mi cuenta",
   "update.available": "La versión {latest} está disponible; esta instalación ejecuta {current}.",
   "update.notes": "Notas de la versión",
+  "auth.tokenSessionNote":
+    "Ha iniciado sesión con un token de acceso. Puede leer y editar, pero aprobar, aceptar y eliminar requieren iniciar sesión con contraseña, passkey o inicio de sesión único, porque cualquier cosa que tenga su token podría crear esta sesión.",
   "account.password": "Contraseña",
   "account.passwordLead":
     "Se usa para iniciar sesión en esta interfaz. Los agentes y la línea de comandos usan tokens de acceso, que se gestionan por separado.",
@@ -94,7 +96,9 @@ export const es: Partial<Record<MessageKey, string>> = {
   "account.passwordMismatch": "Las dos contraseñas nuevas no coinciden.",
   "account.currentWrong": "La contraseña actual no es correcta.",
   "account.noPasswordYet":
-    "Esta cuenta todavía no tiene contraseña. Ha iniciado sesión con un token de acceso, y eso basta como prueba para establecer una.",
+    "Esta cuenta todavía no tiene contraseña. Establezca una para iniciar sesión también con ella.",
+  "account.firstPasswordNeedsPerson":
+    "Esta cuenta no tiene contraseña y ha iniciado sesión con un token de acceso. Una primera contraseña requiere iniciar sesión con inicio de sesión único o una passkey, porque cualquier cosa que tenga su token podría establecerla. Pida a un administrador que se la establezca. Un operador también puede ejecutar ccd user set-password en el servidor.",
   "account.sessions": "Sesiones",
   "account.sessionsLead":
     "Dónde está iniciada la sesión de esta cuenta. Cerrar una sesión invalida su cookie de inmediato, en cualquier equipo que la tenga.",
@@ -124,6 +128,8 @@ export const es: Partial<Record<MessageKey, string>> = {
   "error.forbidden.body":
     "Su rol en este proyecto no incluye la capacidad que necesita esta pantalla. Pregunte a una persona propietaria o administradora si debería tenerla.",
   "error.notFound.title": "No encontrado",
+  "error.needsPerson.body":
+    "Solo una persona que haya iniciado sesión con contraseña, passkey o inicio de sesión único puede hacer esto. Un token, o una sesión iniciada con uno, no puede.",
   "error.notFound.body": "Esto no existe o no es visible para usted.",
   "error.unavailable.title": "El servidor no responde",
   "error.unavailable.body": "No se ha cambiado nada. Inténtelo de nuevo en un momento.",
@@ -355,6 +361,13 @@ export const es: Partial<Record<MessageKey, string>> = {
   "admin.setPassword": "Establecer contraseña",
   "admin.setPasswordFor": "Establecer una contraseña para {name}",
   "admin.passwordSetFor": "Contraseña establecida. {name} ya puede iniciar sesión con ella.",
+  "admin.resetAccess": "Sus sesiones, tokens y agentes",
+  "admin.resetKeepAccess": "Conservarlos",
+  "admin.resetRevokeAccess": "Revocarlos todos",
+  "admin.resetRevokeHelp":
+    "Cierra todas sus sesiones y revoca todos sus tokens y agentes personales. Elíjalo si la cuenta puede estar en manos de otra persona.",
+  "admin.passwordResetRevoked":
+    "{count, plural, one {Se revocó # sesión, token o agente.} other {Se revocaron # sesiones, tokens y agentes.}}",
   "admin.setPasswordLead":
     "Esto es poder iniciar sesión como esa persona: lo mismo que emitirle un token, algo que esta pantalla ya hace. Comunique la contraseña por otro medio; después no se muestra en ningún sitio.",
   "admin.createUserLead": "Una persona que puede tener un token y ser añadida a proyectos.",

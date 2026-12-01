@@ -151,21 +151,11 @@ func translate(err error) error {
 // requirePerson: a user principal on a browser session credential, the rule
 // accepting an idea and sending a message use.
 func requirePerson(ctx context.Context, tx pgx.Tx, principalID uuid.UUID, clientID *uuid.UUID) error {
-	if clientID == nil {
-		return ErrNeedsPerson
-	}
-	var kind, clientType string
-	err := tx.QueryRow(ctx,
-		`SELECT p.kind, c.client_type FROM client_credentials c JOIN principals p ON p.id = c.principal_id
-		 WHERE c.id = $1 AND c.principal_id = $2`, *clientID, principalID,
-	).Scan(&kind, &clientType)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNeedsPerson
-	}
+	ok, err := identity.IsPersonSignedIn(ctx, tx, principalID, clientID)
 	if err != nil {
 		return err
 	}
-	if kind != string(identity.PrincipalKindUser) || clientType != identity.SessionClientType {
+	if !ok {
 		return ErrNeedsPerson
 	}
 	return nil

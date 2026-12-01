@@ -102,6 +102,8 @@ export const pl: Partial<Record<MessageKey, string>> = {
   "account.deleteButton": "Usuń moje konto",
   "update.available": "Dostępna jest wersja {latest}; ta instalacja działa na {current}.",
   "update.notes": "Informacje o wydaniu",
+  "auth.tokenSessionNote":
+    "Jesteś zalogowany tokenem dostępu. Możesz czytać i edytować, ale zatwierdzanie, akceptowanie i usuwanie wymagają logowania hasłem, passkey lub logowaniem jednokrotnym, bo wszystko, co ma Twój token, mogłoby utworzyć tę sesję.",
   "account.password": "Hasło",
   "account.passwordLead":
     "Służy do logowania w tym interfejsie. Agenci i wiersz poleceń używają tokenów dostępu, zarządzanych osobno.",
@@ -113,8 +115,9 @@ export const pl: Partial<Record<MessageKey, string>> = {
   "account.passwordSet": "Hasło zmienione.",
   "account.passwordMismatch": "Oba nowe hasła nie są takie same.",
   "account.currentWrong": "Aktualne hasło jest nieprawidłowe.",
-  "account.noPasswordYet":
-    "To konto nie ma jeszcze hasła. Jesteś zalogowany tokenem dostępu, a to wystarczający dowód, by je ustawić.",
+  "account.noPasswordYet": "To konto nie ma jeszcze hasła. Ustaw je, by logować się także nim.",
+  "account.firstPasswordNeedsPerson":
+    "To konto nie ma hasła, a Ty jesteś zalogowany tokenem dostępu. Pierwsze hasło wymaga logowania jednokrotnego lub passkey, bo wszystko, co ma Twój token, mogłoby je ustawić. Poproś administratora, by je dla Ciebie ustawił. Operator może też uruchomić na serwerze ccd user set-password.",
   "account.sessions": "Sesje",
   "account.sessionsLead":
     "Gdzie to konto jest zalogowane. Zakończenie sesji natychmiast unieważnia jej ciasteczko, na którejkolwiek maszynie się znajduje.",
@@ -147,6 +150,8 @@ export const pl: Partial<Record<MessageKey, string>> = {
   "error.forbidden.body":
     "Twoja rola w tym projekcie nie obejmuje uprawnienia, którego ten ekran potrzebuje. Zapytaj właścicielkę lub administratora, czy powinna je obejmować.",
   "error.notFound.title": "Nie znaleziono",
+  "error.needsPerson.body":
+    "Może to zrobić tylko osoba zalogowana hasłem, passkey lub logowaniem jednokrotnym. Token ani sesja z niego rozpoczęta nie mogą.",
   "error.notFound.body": "To nie istnieje albo nie jest dla Ciebie widoczne.",
   "error.conflict.generic": "Tego nie udało się wykonać",
   "error.unavailable.title": "Serwer nie odpowiada",
@@ -417,6 +422,13 @@ export const pl: Partial<Record<MessageKey, string>> = {
   "admin.setPassword": "Ustaw hasło",
   "admin.setPasswordFor": "Ustaw hasło dla {name}",
   "admin.passwordSetFor": "Hasło ustawione. {name} może się nim teraz zalogować.",
+  "admin.resetAccess": "Sesje, tokeny i agenci tej osoby",
+  "admin.resetKeepAccess": "Zachowaj",
+  "admin.resetRevokeAccess": "Unieważnij wszystko",
+  "admin.resetRevokeHelp":
+    "Wylogowuje tę osobę wszędzie i unieważnia każdy jej token i osobistego agenta. Wybierz to, jeśli konto może być w cudzych rękach.",
+  "admin.passwordResetRevoked":
+    "{count, plural, one {Unieważniono # sesję, token lub agenta.} few {Unieważniono # sesje, tokeny i agentów.} many {Unieważniono # sesji, tokenów i agentów.} other {Unieważniono # sesji, tokenów i agentów.}}",
   "admin.setPasswordLead":
     "To możliwość zalogowania się jako ta osoba — to samo co wydanie jej tokenu, co ten ekran już robi. Przekaż hasło innym kanałem; później nie jest nigdzie pokazywane.",
   "admin.createUserLead": "Osoba, która może trzymać token i zostać dodana do projektów.",

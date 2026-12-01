@@ -533,7 +533,9 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
       <Note tone={tone}>
         <b>{titles[kind] ?? t("error.generic.title")}</b>
         <div className="mt-sm">
-          {bodies[kind] ?? serverSaid ?? (error instanceof Error ? error.message : "")}
+          {error instanceof ApiError && error.code === "needs_person"
+            ? t("error.needsPerson.body")
+            : (bodies[kind] ?? serverSaid ?? (error instanceof Error ? error.message : ""))}
         </div>
       </Note>
       {onRetry && (
