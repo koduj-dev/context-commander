@@ -105,7 +105,7 @@ func TestE2ECrossClientHandoff(t *testing.T) {
 			Truncated []map[string]any `json:"truncated"`
 		} `json:"budget"`
 	}
-	f.mustDecode(http.MethodGet, base+"/context", tokenB, nil, http.StatusOK, "B bootstraps", &pack)
+	f.mustDecode(http.MethodGet, base+"/context?skill_content=true", tokenB, nil, http.StatusOK, "B bootstraps", &pack)
 
 	if pack.Role != "CONTRIBUTOR" {
 		t.Fatalf("B's role in the pack = %q, want CONTRIBUTOR", pack.Role)

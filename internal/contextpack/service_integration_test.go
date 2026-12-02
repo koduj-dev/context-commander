@@ -234,12 +234,27 @@ func TestBootstrapAssemblesEverything(t *testing.T) {
 		t.Fatalf("handoff status = %q, want open", pack.Handoff.Status)
 	}
 
-	// Skills carry content, not just a binding UUID.
+	// Skills are listed by name and size; their text is fetched on demand,
+	// because carrying every skill into every session was most of what a
+	// pack cost.
+	const skillText = "# Code review\nCheck error paths."
 	if len(pack.Skills) != 1 {
 		t.Fatalf("skills = %d, want 1", len(pack.Skills))
 	}
-	if !strings.Contains(pack.Skills[0].Content, "Check error paths") {
-		t.Fatalf("skill content = %q, want the published instructions", pack.Skills[0].Content)
+	if sk := pack.Skills[0]; sk.Name != "code-review" || sk.Content != "" || sk.SizeBytes != len(skillText) {
+		t.Fatalf("skill = %+v, want code-review listed with size %d and no content", sk, len(skillText))
+	}
+	// Asked for, they carry the content, not just a binding UUID.
+	withContent, err := f.pack.Bootstrap(f.ctx, f.principalID, f.projectID, contextpack.Options{SkillContent: true})
+	if err != nil {
+		t.Fatalf("Bootstrap with skill content: %v", err)
+	}
+	if len(withContent.Skills) != 1 || withContent.Skills[0].Content != skillText {
+		t.Fatalf("skills with content = %+v, want the published instructions", withContent.Skills)
+	}
+	if withContent.Budget.UsedBytes != pack.Budget.UsedBytes+len(skillText) {
+		t.Fatalf("used %d bytes with skill content, %d without; the skill's %d bytes were not charged",
+			withContent.Budget.UsedBytes, pack.Budget.UsedBytes, len(skillText))
 	}
 
 	// Selection: the handoff's referenced artifact plus the convention

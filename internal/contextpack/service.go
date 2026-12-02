@@ -184,7 +184,7 @@ func (s *Service) Bootstrap(ctx context.Context, principalID, projectID uuid.UUI
 	s.fillMemories(ctx, principalID, projectID, &pack, b)
 	s.fillIdeas(ctx, principalID, projectID, &pack, b)
 	if !opts.SkipSkills {
-		s.fillSkills(ctx, principalID, projectID, &pack, b)
+		s.fillSkills(ctx, principalID, projectID, &pack, b, opts.SkillContent)
 	}
 	if !opts.SkipArtifacts {
 		s.fillArtifacts(ctx, principalID, projectID, opts, manifest, referenced, &pack, b)
@@ -432,11 +432,12 @@ func (s *Service) fillMemories(ctx context.Context, principalID, projectID uuid.
 	pack.Memories = sec
 }
 
-// fillSkills turns each effective binding into its actual content — the
-// step that was impossible before internal/skills.Service.GetVersion
-// existed, and the reason ListEffective alone never let an agent act on a
-// skill it had "installed".
-func (s *Service) fillSkills(ctx context.Context, principalID, projectID uuid.UUID, pack *Pack, b *budget) {
+// fillSkills lists each effective binding with its name, version and size,
+// and with its content when withContent asks for it. The content is what
+// lets an agent act on a skill it had "installed"; it is opt-in because
+// carrying every skill's full text into every session was most of what a
+// pack cost (Options.SkillContent).
+func (s *Service) fillSkills(ctx context.Context, principalID, projectID uuid.UUID, pack *Pack, b *budget, withContent bool) {
 	bindings, err := s.skills.ListEffective(ctx, principalID, projectID)
 	if err != nil {
 		b.note("skill", "effective", 0, reasonFor(err, "could not list effective skills"))
@@ -457,16 +458,20 @@ func (s *Service) fillSkills(ctx context.Context, principalID, projectID uuid.UU
 				"omitted: this installation uses only signed or approved skills, and this version is neither")
 			continue
 		}
-		if !b.fits(len(v.Content)) {
-			b.note("skill", v.Skill.Name, int64(len(v.Content)),
-				"omitted: over the remaining budget — fetch it with skill.get")
-			continue
-		}
-		pack.Skills = append(pack.Skills, SkillSection{
+		section := SkillSection{
 			BindingID: binding.ID, SkillID: binding.SkillID, SkillVersionID: binding.SkillVersionID,
 			Name: v.Skill.Name, Version: v.Version.Version, Scope: string(binding.Scope),
-			TrustStatus: v.Version.TrustStatus, Content: string(v.Content),
-		})
+			TrustStatus: v.Version.TrustStatus, SizeBytes: len(v.Content),
+		}
+		if withContent {
+			if !b.fits(len(v.Content)) {
+				b.note("skill", v.Skill.Name, int64(len(v.Content)),
+					"omitted: over the remaining budget — fetch it with skill.get")
+				continue
+			}
+			section.Content = string(v.Content)
+		}
+		pack.Skills = append(pack.Skills, section)
 	}
 }
 

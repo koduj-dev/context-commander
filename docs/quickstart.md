@@ -123,7 +123,8 @@ copied by hand.
 
 The client calls `context.bootstrap`, which returns in one response: the
 project and B's role in it, the open handoff with its summary and next
-actions, the content of the project's effective skills, the artifacts the
+actions, the project's effective skills by name (B fetches the ones it needs
+with `skill.get`), the artifacts the
 project says to read, and an event cursor to follow along from. B then calls
 `handoff.claim` before starting, so a third agent arriving in the meantime
 can see the work is already being continued, and `handoff.close` when it is

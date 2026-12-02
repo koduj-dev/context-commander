@@ -146,7 +146,9 @@ who solved it. That metadata is how your colleagues find them.
   gotcha costs one call to read and an afternoon to rediscover. Where the
   server has semantic search, the default search also matches by meaning,
   in any language, so describe the problem in your own words; the answer's
-  `mode` says which search ran. After `memory.get` on a relevant memory,
+  `mode` says which search ran. It answers the best 10 hits; `truncated`
+  says there were more, and `limit` asks for up to 100. `memory.list`
+  answers 20 at a time with a cursor. After `memory.get` on a relevant memory,
   `memory.related` finds what else was recorded about the same thing.
 - **When you decide, find a cause or hit a gotcha**, call `memory.create`.
   Put the finding in the title, so it reads well in a list, and the
@@ -258,9 +260,12 @@ not yours to do now. A ready prompt for a planning agent is in
 
 ## Skills: instructions the project expects you to follow
 
-`context.bootstrap` returns the content of the project's effective skills.
-Read them. They are not documentation about the product — they are what this
-project has decided an agent working here should do.
+`context.bootstrap` lists the project's effective skills by name, version
+and size. Fetch the ones your task touches with `skill.get` (the pack gives
+the `skill_version_id`), or ask for all of them at once with
+`skill_content: true`. Read them. They are not documentation about the
+product — they are what this project has decided an agent working here
+should do.
 
 Where a skill came from tells you how to weigh it. The pack says whether it
 lives on the installation shelf, in the organization, or in this project.

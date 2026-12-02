@@ -143,7 +143,8 @@ type contextSkillResult struct {
 	Version        int    `json:"version"`
 	Scope          string `json:"scope"`
 	TrustStatus    string `json:"trust_status"`
-	Content        string `json:"content"`
+	SizeBytes      int    `json:"size_bytes"`
+	Content        string `json:"content,omitempty"`
 }
 
 type contextEventsResult struct {
@@ -216,7 +217,7 @@ func toContextPackResult(p contextpack.Pack, thisClientID uuid.UUID) contextPack
 		out.Skills = append(out.Skills, contextSkillResult{
 			SkillID: sk.SkillID.String(), SkillVersionID: sk.SkillVersionID.String(),
 			Name: sk.Name, Version: sk.Version, Scope: sk.Scope,
-			TrustStatus: sk.TrustStatus, Content: sk.Content,
+			TrustStatus: sk.TrustStatus, SizeBytes: sk.SizeBytes, Content: sk.Content,
 		})
 	}
 	out.Events.NextCursor = p.Events.NextCursor
@@ -265,16 +266,18 @@ func registerContextTools(server *sdkmcp.Server, deps Deps, principalID, clientI
 
 	type bootstrapArgs struct {
 		Project       string   `json:"project" jsonschema:"project path \"namespace/slug\", e.g. \"filip/es-migration\""`
-		Budget        int      `json:"budget,omitempty" jsonschema:"max bytes of artifact and skill content to include (default 262144, max 8388608)"`
+		Budget        int      `json:"budget,omitempty" jsonschema:"max bytes of artifact and skill content to include (default 65536, max 8388608)"`
 		ArtifactPaths []string `json:"artifact_paths,omitempty" jsonschema:"read exactly these artifact logical paths instead of the default selection"`
-		SkipSkills    bool     `json:"skip_skills,omitempty" jsonschema:"omit skill content — for a client that already loaded it earlier in the session"`
+		SkipSkills    bool     `json:"skip_skills,omitempty" jsonschema:"omit the skills section entirely"`
+		SkillContent  bool     `json:"skill_content,omitempty" jsonschema:"carry every skill's full text; by default skills are listed by name and size and you fetch the ones you need with skill.get"`
 		SkipArtifacts bool     `json:"skip_artifacts,omitempty" jsonschema:"omit artifact content"`
 		EventLimit    int      `json:"event_limit,omitempty" jsonschema:"how many recent events to include (default 20)"`
 	}
 	sdkmcp.AddTool(server, &sdkmcp.Tool{
 		Name: "context.bootstrap",
 		Description: "Assemble everything needed to start working on a project, in one call: the project and " +
-			"your role in it, the handoff to continue from, the content of the project's effective skills, the " +
+			"your role in it, the handoff to continue from, the project's effective skills (name, version and size — " +
+			"fetch the ones your task needs with skill.get), the " +
 			"artifacts it says to read (context/manifest.json if the project has one, else everything under context/), and the tail of its event stream with a cursor to follow along from. " +
 			"Call this FIRST when joining a project — the per-domain tools (handoff.*, artifact.*, skill.*, " +
 			"event.list) are for everything after that first step. Content is capped by an explicit byte " +
@@ -290,6 +293,7 @@ func registerContextTools(server *sdkmcp.Server, deps Deps, principalID, clientI
 			Budget:        args.Budget,
 			ArtifactPaths: args.ArtifactPaths,
 			SkipSkills:    args.SkipSkills,
+			SkillContent:  args.SkillContent,
 			SkipArtifacts: args.SkipArtifacts,
 			EventLimit:    args.EventLimit,
 		})
