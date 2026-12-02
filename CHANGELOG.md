@@ -6,6 +6,26 @@ All notable changes to Context Commander are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Agents get leaner answers.** Teams reported Context Commander costing
+  their agents tens of thousands of tokens a session, and what an agent
+  is sent stays in its context to the end of the session.
+  - `context.bootstrap` lists the effective skills by name, version and
+    size instead of carrying their full text. Fetch one with `skill.get`,
+    or ask for all of them with `skill_content: true` (`?skill_content=true`
+    over HTTP, `ccd context --skill-content`).
+  - The pack's default budget is 64 KiB instead of 256 KiB. `budget` still
+    asks for up to 8 MiB.
+  - `memory.search` answers the best 10 hits instead of up to 100, with
+    `truncated` set when there were more; `limit` asks for up to 100.
+  - `memory.list` over MCP pages by 20 instead of 100.
+
+  Measured on a project with four 30 KB skills, a 10 KB must-read file and
+  150 memories, the default bootstrap went from 140 KB to 15 KB (most of it
+  the must-read file), `memory.search` from 55 KB to 6 KB and `memory.list`
+  from 112 KB to 23 KB.
+
 ## [0.1.0-beta.8] — 2026-12-01
 
 The passkeys release, and a security release: only a person who signed in

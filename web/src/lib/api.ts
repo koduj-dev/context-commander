@@ -407,7 +407,10 @@ export type ContextPack = {
     version: number;
     scope: string;
     trust_status: string;
-    content: string;
+    /** Size of the skill's text, carried or not. */
+    size_bytes: number;
+    /** Only when asked for with ?skill_content=true. */
+    content?: string;
   }[];
   events: {
     recent: { type: string; resource_type: string; resource_id?: string }[];

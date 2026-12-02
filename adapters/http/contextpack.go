@@ -47,6 +47,7 @@ func (d Deps) getContextPack(w http.ResponseWriter, r *http.Request) {
 	// escape is a separator that will eventually be wrong.
 	opts.ArtifactPaths = q["artifact_path"]
 	opts.SkipSkills = boolParam(q, "skip_skills")
+	opts.SkillContent = boolParam(q, "skill_content")
 	opts.SkipArtifacts = boolParam(q, "skip_artifacts")
 
 	pack, err := d.ContextPack.Bootstrap(r.Context(), principalID, project.ID, opts)

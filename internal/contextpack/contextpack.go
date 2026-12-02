@@ -27,13 +27,14 @@ import (
 // DefaultBudget is how many bytes of content (artifact bodies plus skill
 // packages) one pack carries when the caller names no budget of its own.
 //
-// 256 KiB is chosen against the consumer, not the store: a pack is loaded
-// into an agent's context window, where this is roughly 60k tokens of
-// text — large enough for a handoff plus the instructions and working files
-// around it, small enough that a client with a modest window is not handed
-// something it must immediately throw away. Callers that know their own
-// window ask for more.
-const DefaultBudget = 256 * 1024
+// 64 KiB is chosen against the consumer, not the store: a pack is loaded
+// into an agent's context window and stays there for the rest of the
+// session, re-read on every turn. This is roughly 16k tokens — room for a
+// handoff and the must-read files around it. It was 256 KiB until
+// 2026-12-03, when teams reported a pack of every skill's full text costing
+// them some 60k tokens at the start of every session. Callers that know
+// their own window ask for more.
+const DefaultBudget = 64 * 1024
 
 // MaxBudget bounds what a caller can ask for. Content is assembled in
 // memory, so the budget is also this server's per-request allocation — an
@@ -86,6 +87,12 @@ type Options struct {
 	// hour ago).
 	SkipSkills    bool
 	SkipArtifacts bool
+
+	// SkillContent carries each skill's full text. Off by default: a skill
+	// is listed by name, version and size, and the agent fetches the ones it
+	// needs with skill.get. Most sessions need none or one, and a client
+	// that synchronises skills to disk (ccd sync-skills) already has them.
+	SkillContent bool
 
 	// EventLimit is how many recent events to include. <= 0 means
 	// DefaultEventLimit; clamped to paging.MaxLimit.
@@ -194,7 +201,11 @@ type SkillSection struct {
 	Version        int       `json:"version"`
 	Scope          string    `json:"scope"`
 	TrustStatus    string    `json:"trust_status"`
-	Content        string    `json:"content"`
+	// SizeBytes is the size of the skill's content, whether or not it is
+	// carried, so an agent can judge what skill.get will cost.
+	SizeBytes int `json:"size_bytes"`
+	// Content is empty unless Options.SkillContent asked for it.
+	Content string `json:"content,omitempty"`
 }
 
 // EventsSection is the tail of the project's event stream plus the cursor

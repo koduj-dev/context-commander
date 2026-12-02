@@ -157,7 +157,7 @@ func newServer(deps Deps, principalID, clientID uuid.UUID) *sdkmcp.Server {
 	}, &sdkmcp.ServerOptions{
 		Instructions: "Context Commander: shared project context for AI agents. Start with " +
 			"context.bootstrap on the project you were given — it returns your role, the handoff to " +
-			"continue from, the effective skills' content, the artifacts to read, and an event cursor, " +
+			"continue from, the effective skills (fetch the ones your task needs with skill.get), the artifacts to read, and an event cursor, " +
 			"so you do not need to learn the domain model to take a first useful step. Then claim the " +
 			"handoff (handoff.claim) before working, and close it or create a new one when you stop. " +
 			"plan.board shows what is done and who is working where. Record the plan you make with " +

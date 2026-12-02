@@ -45,6 +45,7 @@ func newContextCmd() *cobra.Command {
 			eventLimit, _ := cmd.Flags().GetInt("event-limit")
 			artifactPaths, _ := cmd.Flags().GetStringArray("artifact-path")
 			skipSkills, _ := cmd.Flags().GetBool("skip-skills")
+			skillContent, _ := cmd.Flags().GetBool("skill-content")
 			skipArtifacts, _ := cmd.Flags().GetBool("skip-artifacts")
 
 			pack, err := svc.Bootstrap(cmd.Context(), principalID, project.ID, contextpack.Options{
@@ -52,6 +53,7 @@ func newContextCmd() *cobra.Command {
 				EventLimit:    eventLimit,
 				ArtifactPaths: artifactPaths,
 				SkipSkills:    skipSkills,
+				SkillContent:  skillContent,
 				SkipArtifacts: skipArtifacts,
 			})
 			if err != nil {
@@ -70,7 +72,8 @@ func newContextCmd() *cobra.Command {
 	cmd.Flags().Int("budget", 0, fmt.Sprintf("max bytes of artifact and skill content to include (default %d, max %d)", contextpack.DefaultBudget, contextpack.MaxBudget))
 	cmd.Flags().Int("event-limit", 0, fmt.Sprintf("how many recent events to include (default %d)", contextpack.DefaultEventLimit))
 	cmd.Flags().StringArray("artifact-path", nil, "read exactly these artifact logical paths instead of the default selection (repeatable)")
-	cmd.Flags().Bool("skip-skills", false, "omit skill content")
+	cmd.Flags().Bool("skip-skills", false, "omit the skills section")
+	cmd.Flags().Bool("skill-content", false, "carry each skill's full text (by default skills are listed by name and size)")
 	cmd.Flags().Bool("skip-artifacts", false, "omit artifact content")
 	cmd.Flags().Bool("json", false, "print the pack as JSON — the same shape the HTTP and MCP adapters return")
 	projectAndStorageFlags(cmd)
@@ -95,7 +98,7 @@ func printPack(cmd *cobra.Command, p contextpack.Pack) {
 
 	_, _ = fmt.Fprintf(out, "skills (%d):\n", len(p.Skills))
 	for _, s := range p.Skills {
-		_, _ = fmt.Fprintf(out, "  %-30s v%-3d %-12s %d bytes\n", s.Name, s.Version, s.Scope, len(s.Content))
+		_, _ = fmt.Fprintf(out, "  %-30s v%-3d %-12s %d bytes\n", s.Name, s.Version, s.Scope, s.SizeBytes)
 	}
 
 	_, _ = fmt.Fprintf(out, "artifacts (%d):\n", len(p.Artifacts))

@@ -40,6 +40,16 @@ type memoryResult struct {
 	UpdatedAt     string `json:"updated_at"`
 }
 
+// What memory.list and memory.search answer when the caller names no limit.
+// An agent's answer stays in its context for the rest of the session, so
+// the default is what a first look needs, not everything the server could
+// send: a hundred memories with their bodies cost an agent some 28k tokens
+// (measured 2026-12-03). The caller asks for more when it wants more.
+const (
+	memoryListDefault   = 20
+	memorySearchDefault = 10
+)
+
 func toMemory(m memories.Memory, principalID uuid.UUID, people map[uuid.UUID]memories.Person) memoryResult {
 	r := memoryResult{
 		ID: m.ID.String(), Kind: m.Kind, Status: m.Status, Version: m.Version, Title: m.Title, Body: m.Body,
@@ -435,7 +445,7 @@ func registerMemoryTools(server *sdkmcp.Server, deps Deps, principalID, clientID
 	type listArgs struct {
 		Project string `json:"project" jsonschema:"project path \"namespace/slug\""`
 		filterArgs
-		Limit  int    `json:"limit,omitempty" jsonschema:"page size (default 100, max 500)"`
+		Limit  int    `json:"limit,omitempty" jsonschema:"page size (default 20, max 500)"`
 		Cursor string `json:"cursor,omitempty" jsonschema:"next_cursor from the previous page; newest first"`
 	}
 	sdkmcp.AddTool(server, &sdkmcp.Tool{
@@ -451,7 +461,11 @@ func registerMemoryTools(server *sdkmcp.Server, deps Deps, principalID, clientID
 		if err != nil {
 			return nil, pagedResult[memoryResult]{}, err
 		}
-		page, err := deps.Memories.List(ctx, principalID, projectID, f, pagingOptions(args.Limit, args.Cursor))
+		limit := args.Limit
+		if limit <= 0 {
+			limit = memoryListDefault
+		}
+		page, err := deps.Memories.List(ctx, principalID, projectID, f, pagingOptions(limit, args.Cursor))
 		if err != nil {
 			return nil, pagedResult[memoryResult]{}, err
 		}
@@ -470,6 +484,7 @@ func registerMemoryTools(server *sdkmcp.Server, deps Deps, principalID, clientID
 		Project string `json:"project,omitempty" jsonschema:"project path \"namespace/slug\"; leave it out to search every project you can read"`
 		Query   string `json:"query" jsonschema:"words to find in memory titles and bodies, or a question or description to match by meaning"`
 		Mode    string `json:"mode,omitempty" jsonschema:"text (the words), semantic (similar meaning, any language), or hybrid (both); default hybrid when the server has semantic search, text otherwise"`
+		Limit   int    `json:"limit,omitempty" jsonschema:"how many hits, best first (default 10, max 100)"`
 		filterArgs
 	}
 	type searchHit struct {
@@ -507,7 +522,7 @@ func registerMemoryTools(server *sdkmcp.Server, deps Deps, principalID, clientID
 			"if you have one — so you do not rediscover a known gotcha or reopen a settled decision. mode text matches " +
 			"words (title matches first, then body, newest first within each); semantic finds memories similar in meaning, " +
 			"in any language, even with none of your words; hybrid (the default when the server has semantic search) " +
-			"fuses both. At most 100 hits, each with a snippet (memory.get has the whole body). Only active memories unless " +
+			"fuses both. The best 10 hits unless limit asks for more (at most 100), each with a snippet (memory.get has the whole body). Only active memories unless " +
 			"status says otherwise. Without a project it searches every project you can read (at most 50). `truncated` " +
 			"true means a bound cut the answer: add a filter or narrow the query. `degraded` true means semantic ranking " +
 			"was unavailable and the answer is by words only.",
@@ -529,7 +544,15 @@ func registerMemoryTools(server *sdkmcp.Server, deps Deps, principalID, clientID
 		if err != nil {
 			return nil, searchResult{}, err
 		}
-		return nil, toSearchResult(res), nil
+		out := toSearchResult(res)
+		limit := args.Limit
+		if limit <= 0 {
+			limit = memorySearchDefault
+		}
+		if len(out.Items) > limit {
+			out.Items, out.Truncated = out.Items[:limit], true
+		}
+		return nil, out, nil
 	})
 
 	type relatedArgs struct {
