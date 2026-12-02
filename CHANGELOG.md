@@ -6,6 +6,11 @@ All notable changes to Context Commander are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.9] — 2026-12-03
+
+The lean-answers release: agents are sent what a first look needs, not
+everything the server could send. No migrations.
+
 ### Changed
 
 - **Agents get leaner answers.** Teams reported Context Commander costing
@@ -25,6 +30,14 @@ All notable changes to Context Commander are documented here. The format follows
   150 memories, the default bootstrap went from 140 KB to 15 KB (most of it
   the must-read file), `memory.search` from 55 KB to 6 KB and `memory.list`
   from 112 KB to 23 KB.
+
+### Upgrading
+
+- **Scripts that read skill text from the pack** (`GET …/context` or
+  `context.bootstrap`) add `skill_content=true`; without it `content` is
+  absent and `size_bytes` says how big the skill is.
+- Scripts that relied on 100 memories per `memory.search` or `memory.list`
+  over MCP pass `limit`.
 
 ## [0.1.0-beta.8] — 2026-12-01
 
