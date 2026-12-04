@@ -6,6 +6,12 @@ All notable changes to Context Commander are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.10] — 2026-12-04
+
+MCP through a reverse proxy. Every installation behind nginx, Caddy or
+another proxy should upgrade: until now no MCP client could connect
+through it. No migrations.
+
 ### Fixed
 
 - **MCP works behind a reverse proxy.** The packaged server listens on
