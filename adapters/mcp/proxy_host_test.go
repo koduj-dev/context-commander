@@ -1,6 +1,7 @@
 package mcp_test
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -16,10 +17,10 @@ func TestMCPAnswersThroughAReverseProxy(t *testing.T) {
 	f := newFixture(t) // httptest listens on 127.0.0.1, like the package
 	token := f.newUserWithToken("proxy@example.test")
 
-	initialize := func(auth string) *http.Response {
+	initialize := func(auth string) int {
 		t.Helper()
 		body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"proxy-test","version":"0"}}}`
-		req, err := http.NewRequest(http.MethodPost, f.server.URL, strings.NewReader(body))
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, f.server.URL, strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -34,16 +35,16 @@ func TestMCPAnswersThroughAReverseProxy(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = res.Body.Close()
-		return res
+		return res.StatusCode
 	}
 
-	if res := initialize(token); res.StatusCode != http.StatusOK {
-		t.Fatalf("initialize through a proxy with a valid token = %d, want 200", res.StatusCode)
+	if got := initialize(token); got != http.StatusOK {
+		t.Fatalf("initialize through a proxy with a valid token = %d, want 200", got)
 	}
-	if res := initialize(""); res.StatusCode != http.StatusUnauthorized {
-		t.Errorf("initialize through a proxy without a token = %d, want 401", res.StatusCode)
+	if got := initialize(""); got != http.StatusUnauthorized {
+		t.Errorf("initialize through a proxy without a token = %d, want 401", got)
 	}
-	if res := initialize("cc_not-a-token"); res.StatusCode != http.StatusUnauthorized {
-		t.Errorf("initialize through a proxy with a bad token = %d, want 401", res.StatusCode)
+	if got := initialize("cc_not-a-token"); got != http.StatusUnauthorized {
+		t.Errorf("initialize through a proxy with a bad token = %d, want 401", got)
 	}
 }
