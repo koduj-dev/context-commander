@@ -6,6 +6,16 @@ All notable changes to Context Commander are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **MCP works behind a reverse proxy.** The packaged server listens on
+  127.0.0.1 behind a proxy that passes the public host on, and every MCP
+  request through it was refused with 403 `invalid Host header`: the MCP
+  library's guard against DNS rebinding took the proxied request for an
+  attack. The guard is off. Every MCP request needs a bearer token, which a
+  rebinding page cannot attach. Without a token the answer was 401, which
+  is why this went unnoticed.
+
 ## [0.1.0-beta.9] — 2026-12-03
 
 The lean-answers release: agents are sent what a first look needs, not
