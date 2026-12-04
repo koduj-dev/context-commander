@@ -272,3 +272,16 @@ drive the same login over plain http with `net/http/cookiejar` and pass, so
 that jar evidently does not withhold them — which is why they never showed
 it. When driving the OIDC flow from a script, clear the `secure` flag in the
 jar.
+
+## Test through the proxy, not only on 127.0.0.1
+
+The MCP library refuses a request that reaches a loopback address with a
+Host that is not loopback, to stop DNS rebinding. That is every request a
+reverse proxy forwards to the packaged server on 127.0.0.1, so MCP worked
+on `http://127.0.0.1:8490/mcp` and answered 403 `invalid Host header` on
+the public address. A request without a token got 401 first, from our own
+authentication, which hid it. The guard is now off
+(`adapters/mcp/mcp.go`); `TestMCPAnswersThroughAReverseProxy` sends the
+public Host to a loopback listener. When checking a deployment, call the
+public URL with a valid token: a 401 without one proves only that the
+proxy reaches the server.

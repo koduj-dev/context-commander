@@ -88,7 +88,17 @@ func NewHandler(deps Deps) http.Handler {
 		return newServer(deps, cred.PrincipalID, cred.ID)
 	}
 
-	mcpHandler := sdkmcp.NewStreamableHTTPHandler(getServer, nil)
+	// The SDK's DNS rebinding guard refuses a request that arrives on a
+	// loopback address with a Host that is not loopback. That is exactly
+	// how the packaged server runs: on 127.0.0.1 behind a reverse proxy
+	// that passes the public Host on, so with the guard on no client could
+	// connect through the proxy. The guard protects a server that trusts
+	// whoever can reach localhost; this one trusts no one without a bearer
+	// token, checked below before the SDK sees the request, and a page
+	// that rebinds a name to 127.0.0.1 has no way to attach that token.
+	mcpHandler := sdkmcp.NewStreamableHTTPHandler(getServer, &sdkmcp.StreamableHTTPOptions{
+		DisableLocalhostProtection: true,
+	})
 	return authenticateMiddleware(deps, mcpHandler)
 }
 
